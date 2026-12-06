@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-13 for lakes and clearing (0.10.5).
+// SPDX-License-Identifier: MIT
 //
 // Offline checks of the lakes and the clearing mask. Every static method named *Test of the partial class Tests runs (in the order of their names), so each
 // part (the data, the flood, the spill, the shapes) adds a Tests.<Part>.cs of its own and nothing here changes. A test checks with C(ok, what), opens a

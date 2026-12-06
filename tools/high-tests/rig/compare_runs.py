@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+# SPDX-License-Identifier: MIT
 #
 # What final-runs.sh compares, as a script of its own so that it can be run again over the runs' output, which is small (no server, no game: run it where you like):
 #   compare_runs.py <out folder of the rig> <prefix of the runs> [<prefix of an earlier set of the same runs>]  (a run that is not there is left out)

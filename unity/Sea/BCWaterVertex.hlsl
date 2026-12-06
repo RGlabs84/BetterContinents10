@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-13 for BC's own water (0.10.5).
+// SPDX-License-Identifier: MIT
 // The vertex stage of BC's water, shared by the water shader (its depth prepass, its colour pass) and the probe: the zone water's waves.
 // Written from the behaviour of the game's Custom/Water (libs-Tools WATER-SHADER-FACTS.md, section 4); the waves come from SeaWaves.hlsl and the
 // sea field's W from SeaField.hlsl. The far sea (_IsLod >= 0.5) is flat: nothing here touches it.

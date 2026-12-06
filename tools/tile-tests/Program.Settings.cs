@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-04 for the unifying refactor (0.10.0), and modified on 2026-10-06 for 16k worlds (0.10.3).
+// SPDX-License-Identifier: MIT
 //
 // A world made since 0.10 saving and reading its maps: as pictures when it is not compact, as before, and as tiles when it
 // is; the cache under threads and a tiny budget; the speed of a sample against the whole decoded picture; and

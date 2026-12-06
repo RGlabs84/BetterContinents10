@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // Consumables are never baked (build spec 0.2, BakedConsumables): in a compiler's file every record of a consumable kind, whatever its role, is placed
 // ONCE as an ordinary object when its zone generates (BakedServer.SeedZone), with no bake keys, no bc_protect and no creator, and reconciliation

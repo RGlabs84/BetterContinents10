@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Added by Wubarrk on 2026-10-26 for Upgrade World compatibility (0.10.7).
+# SPDX-License-Identifier: MIT
 #
 # Lists every type and member of Expand World Data, Expand World Size and Upgrade World that Better Continents looks up by name, and
 # resolves each against the DLLs in libs-Tools (EWD 1.73 and 1.79, EWS 1.45, UW 1.87), by reading their metadata (nothing runs). Exit

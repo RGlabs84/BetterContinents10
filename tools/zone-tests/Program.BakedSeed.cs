@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // Seeding and reconciliation (BakedServer, BakedReconcile) on the game's own ZDO, ZDOMan, ZNet, ZoneSystem and ZNetScene, made without their Unity
 // parts as Program.World.cs does it: what stands in a zone (StandingKeys), the zone's Live records made with the piece-making seam stood in for

@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+// SPDX-License-Identifier: MIT
 //
 // The Wide Sectors setting (WideSectorsMode: Auto, On, Off) and the marker a wide world carries in its settings (WideSectors, saved under
 // DataKey.WideSectors): which worlds the wide sectors are on for, for a new world and an existing one, with and without wide chunks in its

@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-04 for the unifying refactor (0.10.0), and modified on 2026-10-07 for baked placements (0.10.4), and on 2026-10-26 for Upgrade World compatibility (0.10.7).
+// SPDX-License-Identifier: MIT
 //
 // Offline checks of zone regeneration (ZoneReset.cs, ZoneRegen.cs): the rules for what protects a zone and what is never
 // destroyed, which zones a plan resets and in what order, the work against a made-up world (what is destroyed, in what order,

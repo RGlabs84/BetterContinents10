@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // The layer in the world's settings (spec 3, 4): DataKeys 70 and 71 on disk and in the network package, the package id that a change of the
 // layer leaves alone, what Better Continents 0.10.3 does with them (the released DLL is loaded and asked), a world that keeps the game's own

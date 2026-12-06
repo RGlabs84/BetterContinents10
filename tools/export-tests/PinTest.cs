@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-04 for the unifying refactor (0.10.0).
+// SPDX-License-Identifier: MIT
 
 using System;
 using System.Collections.Generic;

@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+// SPDX-License-Identifier: MIT
 //
 // Offline checks of the sectors a world past the game's 16 km limit gets (WorldSectors.cs):
 //   Map.cs      the zone, sector and chunk arithmetic: every one of the 2048 x 2048 zones, against the game's own functions

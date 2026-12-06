@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+// SPDX-License-Identifier: MIT
 //
 // How far above Better Continents' heightmap the game's own terrain can reach: HighTerrain.MaxMetres, the top the ground rays start over and the
 // altitude limits are lifted to. Three kinds of check:

@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-09-22 for alt-biome planting (0.8.1).
+// SPDX-License-Identifier: MIT
 
 using System;
 using System.Collections.Generic;

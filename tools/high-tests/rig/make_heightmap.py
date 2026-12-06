@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+# SPDX-License-Identifier: MIT
 #
 # The synthetic heightmap of the high-terrain rig test (tools/high-tests/rig/README.txt): a 16-bit grey PNG, north up, for a
 # world of World Size 8000 + Edge Size 500 (17,000 m across) read at Heightmap Amount 81 and Sea Level Adjustment 0.5, so that

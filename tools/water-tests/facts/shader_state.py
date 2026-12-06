@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # Added by Wubarrk on 2026-10-07 for BC's own water (0.10.4), and on 2026-10-13 for BC's own water (0.10.5).
+# SPDX-License-Identifier: MIT
 """W0: print the render state of the game's Custom/Water shader (bundle eb7a4308): sub-shaders, LODs, tags, passes, the GrabPass,
 blend, ZWrite, ZTest, cull, stencil, offsets, keywords per program and the property list with its defaults.
 

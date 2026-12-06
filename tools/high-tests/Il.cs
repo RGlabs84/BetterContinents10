@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+// SPDX-License-Identifier: MIT
 //
 // Every transpiler of HighTerrainPatches on the IL of the client's assembly and of the dedicated server's (a second assembly, loaded
 // in a context of its own), the patches that can run here run on stand-ins, and an inventory of the methods of both assemblies

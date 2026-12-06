@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // The client renderer's pure parts (slice C): the look variants of a record (spec 2.5), the arithmetic that places a piece and welds its
 // collision, and the frustum the cull-and-LOD job is given.

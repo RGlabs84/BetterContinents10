@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // Offline checks of the crash rules of the in-game bake (BakeCrash in BakeJournal.cs, spec 10.8): every row of the table, the same
 // for undo, unbake and drop, and a proof that no row leaves a piece in neither place. The proof runs the operations as small

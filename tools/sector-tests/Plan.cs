@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+// SPDX-License-Identifier: MIT
 //
 // The game's own save planning, run on made-up worlds: ZDOMan.GetSaveClonePerChunk (with AddObjectsPerChunk, DecideChunkSize and
 // the sector and chunk functions they call), on a ZDOMan built without a game around it (as the zone tests do). First the game's

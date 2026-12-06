@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-09-24 for world export and import (0.9.0), and modified on 2026-10-06 for 16k worlds (0.10.3), and on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 
 // 0.9.0: a shareable form of the world cache (BetterContinents.ZNetPatch.WorldCache). Joining a Better Continents
 // world streams its settings package to every new client once per world revision (11.8 MB for a 2048 px world);

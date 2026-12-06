@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4), ported from VALtimaOnline's Towns/TownSeeding.cs, Towns/TownUsables.cs and Towns/TownBuild.cs (Wubarrk's own code, contributed to Better Continents under the LGPL-2.1).
+// SPDX-License-Identifier: MIT
 
 using System;
 using System.Collections.Generic;

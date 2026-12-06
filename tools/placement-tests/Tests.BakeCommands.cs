@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4), and on 2026-10-13 for the 0.10.5 bake fixes.
+// SPDX-License-Identifier: MIT
 //
 // Offline checks of bc_bake (BakeCommandLine.cs, BakeCommands.cs, BakeRunner.Load.cs): what a line means, who may run it, what info and list say,
 // a load of a compiler's file, the checks of a layer, and the way a world's layer is dropped from the main menu.

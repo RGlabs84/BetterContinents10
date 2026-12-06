@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+// SPDX-License-Identifier: MIT
 //
 // Fine heights (FineHeights.cs, ImageMapFloat; tools/fine_ref.py is the reference): the four pairs fine_ref.py wrote (fine-fixtures/)
 // read to the heights it expects, with and without the fine file; pairs written here round-trip against a double-precision bilinear

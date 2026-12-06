@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // Consumables are never baked (build spec 0.2): the one test every slice shares (BakedConsumables), on made-up prefabs. A prefab is the list of
 // component types its hierarchy has; the offline suite has no components to read, so the rule is run over the game's own types.

@@ -1,3 +1,4 @@
+<!-- SPDX-License-Identifier: MIT -->
 # Alt biomes in Better Continents
 
 Valheim 1.0 gives parts of each biome an *alt biome*: Dark Meadows, Troll Black Forest, Fortress

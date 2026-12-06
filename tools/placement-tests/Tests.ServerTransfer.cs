@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // BakedTransfer (spec 5, 14.1 "Transfer"): stage 1 of the join and the pushes during play, over real ZRpc objects on made-up sockets. The
 // server's connection to a client is a pair of XferEnd sockets (what one sends is in flight until the wire delivers it; the number of bytes in

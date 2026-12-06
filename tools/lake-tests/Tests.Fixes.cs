@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-14 for lakes and clearing (0.10.5).
+// SPDX-License-Identifier: MIT
 //
 // What the review of the data side found (lakes-a-review.md), each held by a test: export never writes over a file without 'confirm', backups never take each other's
 // place, a lake edited while a client joins reaches it, a lake with a number that is not a number is never written or added, a damaged blob is always the format

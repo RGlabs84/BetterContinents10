@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # Added by Wubarrk on 2026-10-13 for BC's own water (0.10.5).
+# SPDX-License-Identifier: MIT
 """W0: the meshes, scale and settings of the game's water objects: every GameObject whose name contains "water" (zone water, the far sea
 "watersurface", interior and decorative water) in the client bundle c4210710, with its components, its Transform scale and, for a mesh
 renderer, the mesh (vertex count, bounds, vertex spacing in x and z, uv range) and the material names.

@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // The client renderer's zone build (slice C): what BakedZoneBuild.Build makes of a zone's records, with no engine: instances sorted into cells,
 // the collider mesh welded from boxes, trunks and the drawn prefab's colliders (one per Unity layer, relative to the zone object, wound outward),

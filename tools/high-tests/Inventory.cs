@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+// SPDX-License-Identifier: MIT
 //
 // An inventory of the methods of both game assemblies (the client's and the dedicated server's) that hold the numbers the high-terrain
 // patches replace, read with Mono.Cecil: a game update that adds a caller of Character.InInterior, a ray that starts at a height of

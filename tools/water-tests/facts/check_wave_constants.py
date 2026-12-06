@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # Added by Wubarrk on 2026-10-13 for BC's own water (0.10.5).
+# SPDX-License-Identifier: MIT
 """Offline check, run by tools/build-water.sh: the wave constants of unity/Sea/SeaWaves.hlsl against the game's WaterVolume.CalcWave (the decompile in
 libs-Tools: speed, length, height, sharpness and direction index of each of the ten waves; the ten directions normalised in float32 as Vector2.normalized
 makes them) and against the shader's literals in the game's compiled water (WATER-SHADER-FACTS.md). Exits 1 on a difference.

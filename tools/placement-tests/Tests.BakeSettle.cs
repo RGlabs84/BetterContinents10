@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // Offline checks of BakeSettle: an operation that ended in a state the next world load would settle is settled by a complete save that began after
 // it ended, and what that keeps a load from doing (making again the pieces that players demolished since).

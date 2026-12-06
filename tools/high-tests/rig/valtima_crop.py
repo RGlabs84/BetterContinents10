@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+# SPDX-License-Identifier: MIT
 # Crops a 4096 px square of VALtima's 16,383 px heightmap (4 m per pixel) around its tallest pixel, at the same 4 m per pixel, so that a
 # world of World Size 7692 + Edge Size 500 (16,384 m across) made from it has VALtima's real ground at its real slopes around its summit.
 # Prints where the tallest pixel is, in the full map and in the crop's world (x east, z north, metres from the centre), and what the numbers say.

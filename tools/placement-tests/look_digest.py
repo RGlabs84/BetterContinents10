@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+# SPDX-License-Identifier: MIT
 #
 # The look of a record under instancing, transcribed from section 2.5 of the build spec (~/WubarrkCODING/BetterContinents10/.work/bc-0104/BUILD-SPEC-0104-BAKE.md), not
 # from BakedFormat.cs. The spec's words, which this follows:

@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-04 for the vegetation twin guard (0.10.0).
+// SPDX-License-Identifier: MIT
 //
 // Offline checks of VegetationTwins: the guard's rules for one PlaceVegetation pass, bc_twins' scan and its choice of
 // what to remove, and the PlaceVegetation tracking (ZoneSystemPatch.PlaceVegetationSaveCurrent) on the installed game's IL.

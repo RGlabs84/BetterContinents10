@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-13 for the forced genloc (0.10.5), and modified on 2026-10-26 for the pins word (0.10.7).
+// SPDX-License-Identifier: MIT
 
 using System;
 using System.Collections.Generic;

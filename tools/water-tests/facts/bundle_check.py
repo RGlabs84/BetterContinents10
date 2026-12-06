@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # Added by Wubarrk on 2026-10-13 for BC's own water (0.10.5).
+# SPDX-License-Identifier: MIT
 """The contents check of the water bundle (run by tools/build-water.sh after the Unity build; also usable on any bundle with --describe).
 
     bundle_check.py assets/BCWater/bcwater           check; exit 1 when something is missing

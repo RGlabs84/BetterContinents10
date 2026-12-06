@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+# SPDX-License-Identifier: MIT
 # Synthetic 16,384 px map sets for "dotnet run -c Release -- measure16k <folder> <kind> <0|1>" (Program.Measure16k.cs) and for a
 # world made From Config on a dedicated server (Directory = the folder). Band by band, with a streaming PNG writer: peak RAM
 # stays near 1 GB whatever the map size (needs numpy). Run it under ~/valheim-testbed/heavy.sh (4G), never beside another job.

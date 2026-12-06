@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+# SPDX-License-Identifier: MIT
 #
 # Reads ClutterSystem's grass entries (biome, altitude limits over the water) out of the game's own asset bundle d59cfac: the grass is
 # placed by ClutterSystem.GenerateVegPatch at points whose y is 0, found by a ray from 500 m up (ClutterSystem.GetGroundInfo), and kept

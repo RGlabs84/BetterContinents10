@@ -1,5 +1,6 @@
 #!/bin/bash
 # Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+# SPDX-License-Identifier: MIT
 # The high-fix rig (2026-10-07, stream feat/0.10.3-highfix; port 2503): one server run, run as one heavy.sh job (cap 6G).
 #   hf_run.sh <label> <world> <seed> <dll> <amount> <mode> <heightmap file | none> [VAR=value ...]
 # Builds the probe (a few seconds), puts <dll> in the profile, writes the config it needs (World Size 8000 + Edge Size 500, Heightmap Amount, Override All on,

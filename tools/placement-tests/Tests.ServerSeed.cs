@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // BakedServer's arithmetic and what it writes (spec 7.1): where a record's piece stands against VALtimaOnline's TownBuild.Place, the keys of
 // a seeded ZDO with the game's own setters, the variant a record derives (spec 2.5). The pieces themselves are made by the game's Instantiate,

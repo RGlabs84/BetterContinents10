@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-13 for lakes and clearing (0.10.5).
+// SPDX-License-Identifier: MIT
 //
 // The shared part of the partial class Tests: the counters, the check helpers and the fixtures every part's tests use. A part adds its own Tests.<Part>.cs with
 // static methods named *Test and uses these; it does not change this file.

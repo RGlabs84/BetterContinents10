@@ -1,5 +1,6 @@
 #!/bin/bash
 # Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+# SPDX-License-Identifier: MIT
 #
 # The server runs behind the report of the High Terrain work, one after the other with the same DLL; one heavy job (cap 6G; the steps together take about ten minutes):
 #   ~/valheim-testbed/heavy.sh 6G hfz-final tools/high-tests/rig/final-runs.sh <DLL of the code under test> <DLL of the 0.10.2 build> [prefix [step ...]]

@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-13 for lakes and clearing (0.10.5).
+// SPDX-License-Identifier: MIT
 //
 // The lakes and the clearing mask in the world's settings (BUILD-SPEC-TARN.md 2.1): DataKeys 81 and 82 on disk and in the package sent to players, the biome cache's
 // fingerprint that leaves them out, a world that keeps the game's own terrain, a legacy layout, the blobs this build cannot read (kept as they were, the world still

@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-08 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // The shadow proxies (BakedProxyMerge.cs, BakedProxyBook.cs; the engine's side, BakedProxy.cs, needs the GPU and is not here): the merge of known
 // parts and matrices into vertices, normals and indices (a mirrored matrix turns the triangles round), the chunks and their layers, the level of

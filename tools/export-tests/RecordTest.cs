@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-04 for the unifying refactor (0.10.0).
+// SPDX-License-Identifier: MIT
 
 // A world export's heightmap.png records the Heightmap Amount and Sea Level Adjustment its heights are encoded for
 // (HeightmapRecord, a PNG text chunk that image editors show). A heightmap without one has none; the pixels are the same.

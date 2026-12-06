@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+// SPDX-License-Identifier: MIT
 //
 // BCServerProbe: a test-only BepInEx plugin for a headless Valheim dedicated server (2026-10-05, VALtima era-1 4 m dry run).
 // Inert unless BCPROBE_OUT is set. Writes only under BCPROBE_OUT and takes no commands from anywhere.

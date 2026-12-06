@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-13 for BC's own water (0.10.5).
+// SPDX-License-Identifier: MIT
 // BetterContinents/Water: Better Continents' own sea. A Unity surface shader that mirrors the game's Custom/Water (Valheim 1.0), written from the
 // behaviour read in the game's compiled programs (libs-Tools WATER-SHADER-FACTS.md); no compiled text is copied. It goes onto the game's own water
 // materials in place of Custom/Water ("material.shader = ..."), keeps all 33 property names, types and defaults, and draws the same way:

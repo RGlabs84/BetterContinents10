@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-04 for the unifying refactor (0.10.0), and modified on 2026-10-06 for the Forest Scale default (0.10.2), and on 2026-10-26 for Upgrade World compatibility (0.10.7).
+// SPDX-License-Identifier: MIT
 //
 // The Debug Reset Command setting and its migration, the Forest Scale default and its migration, the "bc regen" command and what it is wired to, and the game's own code
 // that the regeneration depends on, read from the installed game's IL: who sets a creator, how a destroyed object reaches

@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+// SPDX-License-Identifier: MIT
 //
 // Pictures as no encoder writes them, and how a map is made from a picture. PngRows reads a PNG only where its pixels are exactly the ones
 // ImageSharp gives, so each of these is ImageSharp's reading (or declined to it): a palette index past the PLTE's last colour, image data

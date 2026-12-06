@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-13 for BC's own water (0.10.5).
+// SPDX-License-Identifier: MIT
 //
 // The game's water on a world Better Continents shapes (the fallback, AshlandsWater): no bubble layer. What goes in a renderer's property block, without
 // the engine: the plan (which renderers are managed, which get colours, which get the black bubble texture) and the block filled as the plan says, through a

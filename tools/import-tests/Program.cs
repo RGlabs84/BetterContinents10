@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-09-24 for world export and import (0.9.0), and modified on 2026-10-02 for export folders used as the Directory (0.9.4), and modified on 2026-10-04 for the unifying refactor (0.10.0), and on 2026-10-06 for 16k worlds (0.10.3), and on 2026-10-26 for the BetterWorlds-complete export and the editor pack (0.10.7).
+// SPDX-License-Identifier: MIT
 
 // Offline checks of Better Continents 0.9.0's world import (WorldImport). A synthetic export folder is written with
 // ImageSharp and made into a New World preset by the real builder, on a worker thread as in the game, then read back with

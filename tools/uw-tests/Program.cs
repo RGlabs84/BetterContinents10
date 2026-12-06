@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-26 for Upgrade World compatibility (0.10.7).
+// SPDX-License-Identifier: MIT
 //
 // Better Continents' side of Upgrade World, against the real UpgradeWorld.dll 1.87.0 (the Thunderstore package, md5
 // 2910b235b878e9ad4eb461691d4ad0d6, in libs-Tools/1.0/thirdparty/upgrade-world-2026-10-26) and the game's own code:

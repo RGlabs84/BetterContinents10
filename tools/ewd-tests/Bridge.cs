@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-26 for the Expand World Data 1.79 bridge fix (0.10.7).
+// SPDX-License-Identifier: MIT
 //
 // The bridge only: Better Continents' reflection into Expand World Data (compatiblity/EWD.cs) against the real DLL of an Expand
 // World Data release, with none of the generation checks (those run against 1.73, see Program.cs). 1.79 moved WorldInfo and

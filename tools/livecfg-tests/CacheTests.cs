@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-09-24 for world export and import (0.9.0), and modified on 2026-10-06 for 16k worlds (0.10.3).
+// SPDX-License-Identifier: MIT
 
 // Offline checks of Better Continents 0.9.0's shareable world cache (WorldCacheShare, and the accessors it uses on
 // BetterContinents.ZNetPatch.WorldCache): a .bcworld imports into the real on-disk cache under its recomputed id

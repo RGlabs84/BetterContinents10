@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-04 for the unifying refactor (0.10.0).
+// SPDX-License-Identifier: MIT
 //
 // The water depth patch (BetterContinents.WaterDepthPatch, BetterContinents.WaterPatch.cs): that it binds to
 // Heightmap.Regenerate in the installed game, patched through Harmony as PatchAll does; the facts of the game's own code

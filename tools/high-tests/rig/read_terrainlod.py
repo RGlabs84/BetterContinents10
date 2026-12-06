@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+# SPDX-License-Identifier: MIT
 #
 # Reads TerrainLod's serialized values (how far and how finely the game draws distant terrain) out of the game's own asset bundle,
 # for the Steam client and the Steam dedicated server, without starting either: the bundle d59cfac holds Assets/Systems/_GameMain.prefab

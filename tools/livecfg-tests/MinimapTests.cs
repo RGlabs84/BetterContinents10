@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-09-27 for map mod compatibility (0.9.2).
+// SPDX-License-Identifier: MIT
 
 // Offline checks of Better Continents 0.9.2's minimap generation (BetterContinents.MinimapPatch). The map must be
 // finished when Minimap.GenerateWorldMap returns, because vanilla calls LoadMapData straight after it and map mods

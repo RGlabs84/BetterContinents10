@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-26 for Upgrade World compatibility (0.10.7).
+// SPDX-License-Identifier: MIT
 //
 // "bc regen" with words (ZoneRegenFilter.cs): the words and their errors, which zones a filter lets through, a plan made over a filter
 // (a zone left out is a zone left alone, and a location that reaches into one is kept whole), the lines of a start and of a dry run,

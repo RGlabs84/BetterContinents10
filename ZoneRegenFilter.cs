@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-26 for Upgrade World compatibility (0.10.7): filters for "bc regen".
+// SPDX-License-Identifier: MIT
 
 using System;
 using System.Collections.Generic;

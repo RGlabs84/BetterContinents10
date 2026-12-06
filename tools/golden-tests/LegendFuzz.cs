@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-04 for the unifying refactor (0.10.0).
+// SPDX-License-Identifier: MIT
 //
 // The legend fuzz. Every legend file people use today must keep loading exactly as it does in Better Continents 0.9.4
 // (the user's rule for the unifying refactor), so the legend code may only be reorganised under this check: thousands

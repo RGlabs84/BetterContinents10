@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-08 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // The Decor palette flag (32), the server's side: a compiler's palette entry marked Decor (role Static or Copy) says its consumable prefab is scenery.
 // BakedServer.IsConsumable is false for it, so SeedZone places nothing for its records (the client draws them), the vegetation clean-up does not

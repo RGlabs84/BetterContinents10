@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-05 for the unifying refactor (0.10.0).
+// SPDX-License-Identifier: MIT
 //
 // What the polish round asked for: a save between a second request and the work of the run that took its place (the new run has no
 // work until its scan and its plan are over, and the stopped run's work takes the turns of the groups of the zones it left waiting, so a

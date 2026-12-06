@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // BakedGround (spec 8.1, 8.3, 14.1 "Ground"): the layer's 1 m ground against VALtimaOnline's TownGround rule at every vertex of VALtima's
 // ground zones, bilinear between vertices, a weight of 0 and a zone without ground leaving the world's height, the postfix on many

@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // Offline checks of the in-game bake's runner (BakeRunner): whole operations run against stand-ins for the game's objects, the players' transport
 // and the reconciliation, with the real LayerPort over a real layer and the undo files on disk. The stand-in world counts every change it is

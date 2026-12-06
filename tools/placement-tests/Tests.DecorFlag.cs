@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-08 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // The Decor palette flag (32): a compiler marks a consumable kind (a prefab with a Pickable, PickableItem, ItemDrop or Plant) as scenery. Its records
 // are drawn by the client like any Static or Copy and are never placed as real objects, never pickable. An entry without the flag is a consumable

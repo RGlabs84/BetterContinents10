@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4), and on 2026-10-13 for the 0.10.5 bake fixes.
+// SPDX-License-Identifier: MIT
 //
 // Offline checks of the in-game bake's journal (BakeJournal.cs): the file's format written and read back field for field, every kind
 // of damage refused by name, the folder on disk (atomic writes, states, the numbers, what is kept), and the registry entry an

@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+// SPDX-License-Identifier: MIT
 //
 // PngRows (a PNG read a row at a time, never whole in memory) against ImageSharp, pixel for pixel: every colour type and
 // bit depth ImageSharp's encoder writes, every filter, sizes that are no multiple of a tile, a band at a time from the top

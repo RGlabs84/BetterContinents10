@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // Offline checks of what the in-game bake keeps of a piece (BakeCapture.cs): Unity's Euler convention and the game's save of a
 // rotation, where a piece is "the same place", the record a copied piece makes (its palette entry, look, scale and value set), what

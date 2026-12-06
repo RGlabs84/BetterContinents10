@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // The shared part of the partial class Tests: the counters, the check helpers and the fixtures every slice's tests use. A slice adds its
 // own Tests.<Slice>.cs with static methods named *Test and uses these; it does not change this file.

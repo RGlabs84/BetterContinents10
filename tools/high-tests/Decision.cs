@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+// SPDX-License-Identifier: MIT
 //
 // When a world is a high world, the land's height at Heightmap Amount 81, the rule for what is inside a dungeon, and the
 // helpers the patched game code calls.

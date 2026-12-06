@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // Offline checks of unbake, undo and drop (BakeRunner.Unbake.cs, BakeRunner.Undo.cs) on the stand-ins of Tests.BakeRunner.cs: the pieces come
 // back as they were (to a millimetre, a hundredth of a degree, every value), the order of the steps, what each refuses, and the way out of 4.5.

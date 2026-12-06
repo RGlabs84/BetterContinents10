@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4), and modified on 2026-10-13 for lakes and clearing (0.10.5).
+// SPDX-License-Identifier: MIT
 
 using System;
 using System.Collections;

@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-08 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // Light Shadows (BakedLightShadows): at most N lit copies cast shadows. The ranking is a pure function of the copies' places, which of them could cast
 // a shadow, the eye and N; the time it is made at is another. The Unity side (LightLod, Light.shadows) is the game's and is proved in phase Q.

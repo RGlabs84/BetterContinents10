@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-09-24 for world export and import (0.9.0).
+// SPDX-License-Identifier: MIT
 
 using System;
 using System.IO;

@@ -515,4 +515,5 @@ For deep dives, tutorials, and configuration references:
 ## ⚖️ License
 
 * **Better Continents** is free software under the **GNU Lesser General Public License v2.1** (see [LICENSE](LICENSE)).
+* Many of the files Wubarrk added are also offered under the **MIT License** (see [LICENSE-MIT](LICENSE-MIT)): each one carries the line `SPDX-License-Identifier: MIT`, and you may reuse it under either license. The mod as a whole, and every file without that line, stays under the LGPL.
 * Each release package also carries the notices for the third-party code built into the DLL, the exact source of that release, the updated Better Continents Guide PDF, the Export & Import guide PDF, the Baked buildings guide PDF and the AI-agent skill PDF (all four GNU GPL v3).

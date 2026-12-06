@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Added by Wubarrk on 2026-10-13 for BC's own water (0.10.5).
+# SPDX-License-Identifier: MIT
 # build-water.sh - builds assets/BCWater/bcwater (BC's water shaders) in the Unity project:
 #   0. creates the project if it is not there, refuses to run while the Valheim client is up (Unity needs the GPU), and checks the HLSL's wave constants
 #      against the game's code (offline);

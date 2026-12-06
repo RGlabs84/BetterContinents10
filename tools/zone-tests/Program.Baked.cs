@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // The pieces of a baked layer and zone regeneration (ZoneReset.Kind.Baked, ZoneRegen.KindOf): an object with bc_bake_id survives a
 // reset and does not keep its zone from being reset, and a creator it has (a piece an in-game bake adopted keeps its own) still

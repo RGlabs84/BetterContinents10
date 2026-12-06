@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3), and on 2026-10-07 for baked placements (0.10.4), and on 2026-10-26 to stay out of the way of Expand World Size's save grid (0.10.7).
+// SPDX-License-Identifier: MIT
 
 using System;
 using System.Collections;

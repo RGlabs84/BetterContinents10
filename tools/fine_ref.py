@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+# SPDX-License-Identifier: MIT
 """Fine heights, format 1: the reference for heightmap-fine.png, the file that gives a heightmap 8 more bits.
 
 A heightmap.png holds 16-bit heights, so one step of it is 200 * Heightmap Amount / 65535 metres: 1.5 cm at Amount 5,

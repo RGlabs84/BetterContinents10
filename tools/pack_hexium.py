@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Build the Hexium upload zip for a tagged release.
 
 The zip holds HexiumDist's package files, the built DLL, the five PDFs with their GPL-3.0 text

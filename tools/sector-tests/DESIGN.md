@@ -1,4 +1,5 @@
 <!-- Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3). -->
+<!-- SPDX-License-Identifier: MIT -->
 # Sectors for worlds past the game's 16 km (Better Continents 0.10.3)
 
 What the game does with an object that is far from the centre of its world, what `WorldSectors.cs` does about it, why each

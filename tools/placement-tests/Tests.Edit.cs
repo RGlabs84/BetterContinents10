@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // LayerEdit (spec 2.6, 10): adding and removing records, the palette that only grows, the registry and its operation numbers, the blocks that
 // are not touched copied byte for byte, and the zones reported changed.

@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-04 for the unifying refactor (0.10.0), and modified on 2026-10-06 for 16k worlds (0.10.3).
+// SPDX-License-Identifier: MIT
 //
 // The layout (WorldSizeHelper.Layout): which worlds are laid out to their own size, the alt-biome grid a size has, every
 // layout transpiler on the installed game's IL, the pure ones patched through Harmony and run, the minimap's scale,

@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-05 for the unifying refactor (0.10.0).
+// SPDX-License-Identifier: MIT
 //
 // What the last review of zone regeneration asked for: a stray has its turn right after the nearest zone of its group that is reset (so a
 // save never finds a stray cleared and the rest of its group untouched), a zone has its turn once even when a save took it while the work

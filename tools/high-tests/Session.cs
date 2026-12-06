@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+// SPDX-License-Identifier: MIT
 //
 // BetterContinents.DynamicPatch run for real, as the game runs it when a world loads, when a setting changes and in the main menu, on the game's methods that
 // .NET can compile here: the high-terrain patches (six groups, 31 hooks) stand on the game's methods exactly while the world wants them, and a world that

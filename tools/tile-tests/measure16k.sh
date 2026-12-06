@@ -1,5 +1,6 @@
 #!/bin/bash
 # Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+# SPDX-License-Identifier: MIT
 # measure16k.sh <results.tsv> <folder of maps> <kind> [<kind> ...]
 # Each kind (height forest rough heat lava moss biome location spawn vegetation paint paintnoisy terrain altbiome), decoded and
 # compact, in a process of its own (Program.Measure16k.cs): one TSV line each, appended to the results file and printed. Build

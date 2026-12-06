@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-04 for the unifying refactor (0.10.0), and on 2026-10-26 for Upgrade World compatibility (0.10.7).
+// SPDX-License-Identifier: MIT
 
 // What a mutation run found the other checks let through. Every line of ZoneReset.cs, ZoneRegen.cs, GameUtils.ResetZones and the
 // patches was broken one way at a time, and the breaks no check noticed are covered here: which of the two regenerations

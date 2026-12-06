@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+# SPDX-License-Identifier: MIT
 #
 # For every environment of EnvMan (the game's weather), lists its particle systems (EnvSetup.m_psystems) and the FollowPlayer ancestor each one
 # hangs under, with that ancestor's m_lockYPos and m_maxYPos (FollowPlayer.cs): the follower decides where the effect is when the player is high.

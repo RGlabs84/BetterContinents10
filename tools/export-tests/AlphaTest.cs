@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-04 for the unifying refactor (0.10.0).
+// SPDX-License-Identifier: MIT
 
 // Heightmap Alpha, fixed for new worlds (settings version 12). An older world reads an alpha heightmap as 8-bit grey with
 // 8-bit alpha and never uses the alpha (ImageMapFloat.HeightAlpha.Legacy), as before; a new one reads 16-bit grey with

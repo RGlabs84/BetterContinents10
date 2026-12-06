@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // BakedVegetation (spec 7.4, 14.1 "Mask"): VALtima's clear masks and zone flag 16 as the compiler wrote them, in-game footprints plus 4 m
 // from a record's point and its prefab's reach, the cache per layer, and what the planner calls "grown".

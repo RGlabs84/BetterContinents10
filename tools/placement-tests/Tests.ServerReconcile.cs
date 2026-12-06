@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // The reconciliation planner (spec 7.3, 14.1 "Reconciliation planner"): Seed, Keep, Replace, Remove and Orphan, a container that holds items
 // never destroyed, a second run that changes nothing, ungenerated zones untouched, and the vegetation that grew. The planner is pure: the

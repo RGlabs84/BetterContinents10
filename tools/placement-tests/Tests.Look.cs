@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // The look of a record under instancing (spec 2.5, 14.1): the hash of its place, the seed and the variant words derived from it, and the buckets
 // of VALtima's grausten floors. The expected values are fixtures/look-vectors.tsv and fixtures/look-buckets.tsv, which look_digest.py wrote from

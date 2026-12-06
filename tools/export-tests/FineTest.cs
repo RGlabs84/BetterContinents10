@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3), and modified on 2026-10-26 for the BetterWorlds-complete export (0.10.7).
+// SPDX-License-Identifier: MIT
 
 using System;
 using System.Collections.Generic;

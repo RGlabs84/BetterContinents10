@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // Offline checks of what the runner does (BakeRunner.Bake): the dry run, a whole bake in the order 10.7 gives, town pieces, and the refusals.
 

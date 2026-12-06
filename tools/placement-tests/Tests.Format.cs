@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // Format 1 (spec 2): every field written and read back, each refusal of 2.2 by name, the same input giving the same bytes, and a layer BC
 // writes read by a second writer's rules (RawFile).

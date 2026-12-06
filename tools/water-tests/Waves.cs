@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-13 for BC's own water (0.10.5).
+// SPDX-License-Identifier: MIT
 //
 // SeaWaves (SeaWaves.cs) against the game: a transcription of WaterVolume.CalcWave (WaterVolume.cs:186-230, Valheim 1.0) at W = 1, a
 // transcription of the water shader's weights (GLSL 184-319 of VALtima's dump of Custom/Water) below 1, and the constants of the installed game's

@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // A second writer of format 1, in the tests, written from the spec's layout and nothing else: it makes the files the reader is held to,
 // deliberately damaged ones included (a field past its limit, a count that does not add up), and the files BC's writer is compared with.

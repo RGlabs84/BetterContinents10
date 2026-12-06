@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-08 for baked placements (0.10.4 decor).
+// SPDX-License-Identifier: MIT
 //
 // Offline checks of what 'town' bakes beyond the town pieces (BakeClassifier.cs, BakeRunner.cs) and of how the drawing turns a part that
 // RandomPieceRotation turns (BakedKinds.cs, BakedZoneBuild.cs):

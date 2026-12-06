@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+// SPDX-License-Identifier: MIT
 //
 // PngWriter (a map written back out as a PNG from its tiles, a row at a time): every colour type and depth reads back, in
 // ImageSharp and in PngRows, as the bytes it was given; its zlib stream is a valid one, Adler-32 included (which neither of

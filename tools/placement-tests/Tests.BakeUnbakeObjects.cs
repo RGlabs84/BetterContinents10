@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // The unbake dry run states how many real objects it makes and how big the undo file is, and warns over 50,000 objects (VALtima's layer would make
 // 702,700).

@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+// SPDX-License-Identifier: MIT
 //
 // A world saved with the game's own sectors, loaded with the wide ones turned on (a machine with Wide Sectors On, or a world whose settings say it
 // is wide): what the save filed in chunk (0, 0) beyond the game's sectors, and in chunk (1, 0), the portals', moves to chunks of its own, by

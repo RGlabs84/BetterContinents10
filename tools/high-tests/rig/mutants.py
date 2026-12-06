@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+# SPDX-License-Identifier: MIT
 #
 # The mutation check of the high-terrain tests: each mutant changes ONE line of the production code (a wiring line, a guard, a rule, a number) in a scratch copy of
 # the repository, builds the plugin, runs the suites that should notice, and says whether one failed. A mutant that every suite lets through is a line no test

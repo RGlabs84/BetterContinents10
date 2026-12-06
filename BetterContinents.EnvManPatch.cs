@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-09-22 for alt-biome planting (0.8.1), and on 2026-09-25 for version-agnostic wording (0.9.1), and modified on 2026-10-06 for 16k worlds (0.10.3).
+// SPDX-License-Identifier: MIT
 
 using System.Collections.Generic;
 using System.Reflection;

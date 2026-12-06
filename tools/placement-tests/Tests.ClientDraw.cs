@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // The client renderer's drawing job (slice C): what BakedDraw.Fill does with a ring of built zones, with no engine: each instance's LOD at the
 // player's LOD bias, the culling of cells against the frustum and of instances by distance, the batches by part, LOD, variant and seed bucket,

@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-13 for the forced genloc (0.10.5), and modified on 2026-10-26 for the pins word (0.10.7).
+// SPDX-License-Identifier: MIT
 //
 // bc genloc (Genloc.cs): the words, when it refuses, what a taken slot is (a live run, a dead one), the counts and the lines it says, the sign of life
 // that both iterators of the game's generation give (the postfix on the installed game's IL), and the facts about the game's code it relies on, read

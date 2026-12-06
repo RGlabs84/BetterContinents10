@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-04 for the unifying refactor (0.10.0).
+// SPDX-License-Identifier: MIT
 //
 // The ground at the edge of a left-alone zone (ZoneReset.TerrainBorder): the terrain compiler's data, in TerrainComp's own
 // format, with the edits on the sides that meet a reset zone cleared and nothing else touched.

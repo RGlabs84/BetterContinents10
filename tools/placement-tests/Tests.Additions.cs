@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // BC's additions to format 1 (spec 2.3): header flag 8 (a registry), record flags 8 and 16 (source and value set, seed), and that a compiler's
 // file, which sets none of them, is read and written exactly as VALtima's writer lays it out (R2). Plus the rotation codec (smallest three).

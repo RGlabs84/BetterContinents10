@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+// SPDX-License-Identifier: MIT
 //
 // "dotnet run -c Release -- measure16k <folder> <kind> <compact 0|1> [alpha]": one map kind of a folder of big maps, made as a
 // new world makes it, then sampled, saved (the world file, and what a joining client is sent), and read back, with the

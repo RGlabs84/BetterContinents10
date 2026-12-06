@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+// SPDX-License-Identifier: MIT
 //
 // What 16384 px maps ask of the code around the tiles, at sizes a test can afford: a picture too large is refused from its
 // header, the location map's sparse pixels find the pins the whole array did, a settings package is handled without the copies

@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-26 for Expand World Size's save grid (0.10.7).
+// SPDX-License-Identifier: MIT
 //
 // Expand World Size 1.44 and later widen the game's save grid to 65 km themselves (ExpandWorldSize.ZoneGrid), with a chunk layout of their own.
 // Better Continents' wide sectors patch the same ten methods with another one, so while Expand World Size's grid is wider than the game's the

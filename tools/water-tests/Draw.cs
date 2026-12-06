@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-13 for BC's own water (0.10.5).
+// SPDX-License-Identifier: MIT
 //
 // What of SeaDraw and its words can run without the engine (the shader swap itself needs a graphics device and the water bundle, and is
 // checked in the game): which materials are the sea's, why the game's water is drawn instead (in what order the causes are told), that a

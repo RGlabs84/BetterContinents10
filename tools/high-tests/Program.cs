@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+// SPDX-License-Identifier: MIT
 //
 // Offline checks of the high-terrain patches (HighTerrain.cs, BetterContinents.HighTerrainPatch.cs):
 //   Decision.cs   when a world is a high world; the land's height at Heightmap Amount 81 through ApplyHeightmap and GetBaseHeightV3;

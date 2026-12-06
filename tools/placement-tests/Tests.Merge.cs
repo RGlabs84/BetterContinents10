@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // `bc_bake load` (spec 6.2): a compiler's new file replaces source 0 and its zone sections; every in-game record stays; the palette is rebuilt;
 // the revision is the old one plus 1 whatever the file says; operation numbers are never reused.

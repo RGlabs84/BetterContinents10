@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // BakedProtect on the game's own classes: which ZDOs are protected, the four fields a protected piece's components keep (and no
 // others: never Smelter.m_requiresRoof, which stays the compiler's), and the three patches, applied to the game's methods and run

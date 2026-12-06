@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-08 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 
 using System;
 using System.Collections.Generic;

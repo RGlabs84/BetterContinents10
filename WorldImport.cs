@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-09-24 for world export and import (0.9.0), and modified on 2026-10-02 for export folders used as the Directory (0.9.4), and modified on 2026-10-04 for the unifying refactor (0.10.0), and on 2026-10-06 for 16k worlds (0.10.3).
+// SPDX-License-Identifier: MIT
 
 using System;
 using System.Collections;

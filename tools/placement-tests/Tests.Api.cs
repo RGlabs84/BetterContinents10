@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // The read-only API of the baked layer for other mods (spec 11.3): BakedPlacements.TryGetZone (the candidate the game has, the pivot, the tags by
 // type), SurfaceHeight (boxes and trunks, turned, scaled and over a zone's edge, against a walk down the line that shares none of its maths),

@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-04 for the unifying refactor (0.10.0).
+// SPDX-License-Identifier: MIT
 //
 // What the review round of zone regeneration asked for: ground work protects (a compiler with an edited or painted vertex), a location
 // is kept whole (groups of zones, and a zone is finished only when the zones beside it are emptied), no zone is half empty in a

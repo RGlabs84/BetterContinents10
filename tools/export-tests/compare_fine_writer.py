@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+# SPDX-License-Identifier: MIT
 """The export's fine bytes (C#) against fine_ref.py's own writer rule, on the same heights.
 
   BCEXPORT_ONLY=fine BCEXPORT_FINE_KEEP=<folder> dotnet run -c Release       (in tools/export-tests; TMPDIR on disk)

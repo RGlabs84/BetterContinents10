@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+# SPDX-License-Identifier: MIT
 #
 # The world height range each sky object that keeps its own height covers (FollowPlayer.m_lockYPos: Clouds, CloudCylinder, Distant_fog_planes,
 # WaterPlane, OceanMist, the lightning objects): its position and scale in the scene, times the bounds of the meshes it draws. read_sky_objects.py

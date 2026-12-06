@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // A new world's layer from the Directory (spec 3.3): placements.bcp read with the maps, kept byte for byte, refused by name when it cannot be
 // read; the preset a running world saves, which keeps the compiler's records; the share file's note.

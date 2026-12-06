@@ -1,3 +1,4 @@
+<!-- SPDX-License-Identifier: MIT -->
 # Better Continents — Valheim 1.0.15 migration
 
 Status as of 2026-09-22. **Working tree is uncommitted by request** — nothing has been

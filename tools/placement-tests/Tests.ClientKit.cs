@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // What the client renderer's tests build with (slice C): pieces, kinds, batches and zones made of plain numbers, with no Unity object (no mesh,
 // no material), which is all the worker side of the renderer ever reads.

@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-04 for the unifying refactor (0.10.0), and modified on 2026-10-06 for 16k worlds (0.10.3).
+// SPDX-License-Identifier: MIT
 //
 // A whole regeneration of a made-up world, built from the game's own classes (ZDO, ZDOMan, ZNet, ZoneSystem, ZNetScene and
 // ZNetPeer, made without their Unity parts): the scan for what protects, the plan, the work on the real ZDOs, and the

@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-08 for baked placements (0.10.4), and modified on 2026-10-13 for BC's own water (0.10.5).
+// SPDX-License-Identifier: MIT
 //
 // Light Count (BakedLightCount): only the nearest N baked lights burn, every other Copy record is drawn unlit. Offline: the ranking (pure) with its
 // hysteresis, when it is made, the cull-and-LOD job's skip of the records whose lit copy stands, and the whole flow of a zone's props with the game's

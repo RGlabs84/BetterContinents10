@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // The bake's adapters over the real parts (BakeAdapters.cs): who the transport counts as a player and as a peer, the conversion's settings and the
 // push of them, the reconciliation's preview against B's planner, the client tools' answers, and the unbake dry run that states how many real

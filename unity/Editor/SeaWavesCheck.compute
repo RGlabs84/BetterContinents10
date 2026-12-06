@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-13 for BC's own water (0.10.5).
+// SPDX-License-Identifier: MIT
 // The GPU side of the build's wave check (SeaWavesCheck.cs): BCSeaWaveOne and BCSeaWaves from SeaWaves.hlsl / SeaField.hlsl, the very code the water
 // shader runs, evaluated for a list of cases; SeaWavesCheck.cs compares the results with the C# side.
 

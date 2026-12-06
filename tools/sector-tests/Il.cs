@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+// SPDX-License-Identifier: MIT
 //
 // WorldSectors' transpilers on the game's IL, the client's and the dedicated server's (a different build: libs-Tools/1.0/server),
 // and what each hook binds to in both.

@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-13 for BC's own water (0.10.5).
+// SPDX-License-Identifier: MIT
 // The wave check of the water bundle's build (BuildBcWater.Build runs it): the HLSL the water shader runs, evaluated on the GPU by SeaWavesCheck.compute,
 // against the C# side. It needs a graphics device with compute shaders and fails the build when the two disagree.
 //

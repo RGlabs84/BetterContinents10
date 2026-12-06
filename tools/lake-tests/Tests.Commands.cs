@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-13 for lakes and clearing (0.10.5).
+// SPDX-License-Identifier: MIT
 //
 // bc_lake (BUILD-SPEC-TARN.md 2.7): what a line means (LakeCommandLine), who may run it, and every word on made-up worlds with the game's side stood in for
 // (LakeCommands.Seams): info, list, mask at, depth, remove (with its backup), load, import, export, mask load and export, regen, here and at (with the lake engine's

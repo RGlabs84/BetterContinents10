@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // What slice B's tests (Tests.Server*.cs) share: VALtima's layer, read once, and a layer made current for the code that reads the store.
 using System;

@@ -1,4 +1,5 @@
 <!-- Added by Wubarrk on 2026-10-26 for Upgrade World compatibility (0.10.7). -->
+<!-- SPDX-License-Identifier: MIT -->
 <!-- Lists every type and member of Jere Kuusela's mods that Better Continents looks up by name (compatiblity/*.cs), and resolves each
      against the DLLs of Expand World Data 1.73 and 1.79, Expand World Size 1.45 and Upgrade World 1.87 in libs-Tools, by reading their
      metadata only (nothing of them runs). Exit code 1 when a name is missing from a DLL, or when Better Continents' source holds a name

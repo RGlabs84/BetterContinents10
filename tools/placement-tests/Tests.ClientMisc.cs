@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4), and modified on 2026-10-13 for BC's own water (0.10.5).
+// SPDX-License-Identifier: MIT
 //
 // The rest of the client renderer's offline checks (slice C): the ground paint a layer's zones put into the terrain's base mask, the placeholder of
 // the zone hold, the settings of section 10, and the small distance helper of the lit copies.

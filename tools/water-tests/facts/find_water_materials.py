@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # Added by Wubarrk on 2026-10-07 for BC's own water (0.10.4).
+# SPDX-License-Identifier: MIT
 """W0: find every material of the game's SoftRef bundles whose shader is Custom/Water, and print its stored values.
 
     find_water_materials.py [--bundles DIR] [--shader-path-id N]

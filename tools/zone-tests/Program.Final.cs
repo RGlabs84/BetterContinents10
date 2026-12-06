@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-04 for the unifying refactor (0.10.0).
+// SPDX-License-Identifier: MIT
 //
 // What the final round of zone regeneration changed, and the glue the review found unchecked: a save takes the turns of the zones of a
 // location group (a file holds a group wholly emptied or untouched), the work counts what a zone waits for instead of walking the

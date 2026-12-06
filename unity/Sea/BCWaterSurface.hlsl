@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-13 for BC's own water (0.10.5).
+// SPDX-License-Identifier: MIT
 // The surface functions of BC's water (a Unity surface shader, BetterContinentsWater.shader), shared by its two sub-shaders: the vertex function, the
 // tessellation factors, the surface function (colour, foam, normals, refraction, the Ashlands red), the fog and the lighting model.
 // Written from the behaviour of the game's Custom/Water, read in its compiled programs (libs-Tools WATER-SHADER-FACTS.md, sections 3 to 8); no

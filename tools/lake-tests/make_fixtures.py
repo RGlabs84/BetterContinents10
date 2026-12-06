@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # Added by Wubarrk on 2026-10-13 for lakes and clearing (0.10.5).
+# SPDX-License-Identifier: MIT
 #
 # The fixtures of tools/lake-tests that numpy makes, so that the bit order of Tarn's ".clear" file is checked against numpy's own packbits and not against
 # this suite's reading of it: a mask file by Tarn's definition [T-HANDOFF "File formats"] ("TARNCLR1", int32 size, float32 half-extent, then size x size bits,

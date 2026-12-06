@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+// SPDX-License-Identifier: MIT
 //
 // "dotnet run -c Release -- big": every map kind at 16,384 px across (the largest a map is), one kind in a process of its own so
 // each has the memory to itself (under 6 GB in all: run it with DOTNET_GCHeapHardLimit=0x140000000 under heavy.sh 6G). A picture

@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-13 for BC's own water (0.10.5).
+// SPDX-License-Identifier: MIT
 //
 // Offline checks of BC's own sea (the plan's 10.1):
 //   Waves.cs    SeaWaves.One against a transcription of the game's WaterVolume.CalcWave (W = 1), against a transcription of the water shader's

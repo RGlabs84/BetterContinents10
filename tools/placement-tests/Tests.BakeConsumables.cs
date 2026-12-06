@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // Consumables are never baked (build spec 0.2): a prefab with a Pickable, PickableItem, ItemDrop or Plant anywhere in its hierarchy is not touched
 // by a bake, with or without 'town' and 'any', and an unbake leaves the records of such kinds alone. Stations that give items and stay are not

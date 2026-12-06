@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3), and on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 
 using System;
 using UnityEngine;

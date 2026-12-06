@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+# SPDX-License-Identifier: MIT
 #
 # Writes fixtures/valtima-records.tsv: for every zone with records of VALtima's placements.bcp, one line "zx zz count sha256", where the digest
 # is over one text line per record, in the block's order:

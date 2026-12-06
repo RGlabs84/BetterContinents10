@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-13 for lakes and clearing (0.10.5).
+// SPDX-License-Identifier: MIT
 
 namespace BetterContinents;
 

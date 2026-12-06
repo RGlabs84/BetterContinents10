@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-13 for BC's own water (0.10.5).
+// SPDX-License-Identifier: MIT
 //
 // SeaPatches (SeaPatches.cs): which worlds are candidates for BC's own sea, the two felt toggles on the installed game's methods (installed and
 // removed, what Harmony binds, the game's values before the field is ready and for good where the Deep North is the game's), and the field's life

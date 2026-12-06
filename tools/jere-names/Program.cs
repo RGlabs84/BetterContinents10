@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-26 for Upgrade World compatibility (0.10.7).
+// SPDX-License-Identifier: MIT
 //
 // The names of Jere Kuusela's mods that Better Continents looks up by string, resolved against the DLLs it meets, by reading their
 // metadata with Mono.Cecil (nothing of them runs). One line per name and DLL: OK with the full name that matched (a name can have

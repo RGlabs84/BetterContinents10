@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // The client renderer against the rest of the mod (slice C after the merge of slices A and B):
 //   - the zone hold from Take to Release, on the game's own SetLoadingInZone, and the grass that is cut again where a hold ends (the lead's R5-1);

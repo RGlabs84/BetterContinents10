@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // The crash proof of the in-game operations: an operation is run once with every mutation recorded (the objects, the layer and the undo files
 // as they were after each), and then, for every mutation it could have been stopped at, for every pair of moments the disk can hold the world's

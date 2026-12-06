@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // ZNetPatch swaps BetterContinents.Settings in four places (a world is loaded, the server's settings arrive, a cached copy is used, the server
 // sends them again) and BakedLayerStore.Changed is not raised by a swap, only by Set. Everything of slice B that reads the layer must therefore

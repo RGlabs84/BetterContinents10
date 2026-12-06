@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+// SPDX-License-Identifier: MIT
 //
 // The toggles: which settings want them, that every target and every patch method is in the installed game (a target that was found
 // ambiguous took a world's load down once: BaseAI.CanHearTarget has two overloads), the production hook list against the game by identity

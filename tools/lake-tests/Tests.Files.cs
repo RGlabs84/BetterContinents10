@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-13 for lakes and clearing (0.10.5).
+// SPDX-License-Identifier: MIT
 //
 // Where a world's lakes and mask come from (BUILD-SPEC-TARN.md 2.2): the Directory's lakes.txt and clearmask.bin (and the names the Ravenrest pipeline writes), a
 // new world made From Config, by bc_import and from an export folder's export.cfg, a preset, and Tarn's own folder read once.

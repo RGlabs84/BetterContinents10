@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-04 for the unifying refactor (0.10.0), and modified on 2026-10-26 to see Expand World Size's save grid (0.10.7).
+// SPDX-License-Identifier: MIT
 
 using System;
 using System.Reflection;

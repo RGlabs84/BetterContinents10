@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+// SPDX-License-Identifier: MIT
 //
 // The High Terrain setting (SettingsSchema.HighTerrain, HighTerrainMode: Auto, On, Off): which worlds want the patches of the game's height rules
 // (HighTerrain.Wanted), the top the patches stand on where there is no heightmap, what a world saves and sends of it (DataKey.HighTerrain: disk, network, the

@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-26 for Upgrade World compatibility (0.10.7).
+// SPDX-License-Identifier: MIT
 //
 // The bridge between Expand World Size and Better Continents, from Expand World Size's side: ExpandWorldSize.dll 1.45.0 (the Thunderstore
 // package, md5 d663c41a..., in libs-Tools/1.0/thirdparty/expand-world-size-2026-10-26) finds Better Continents by the names in the IL of

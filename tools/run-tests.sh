@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Added by Wubarrk on 2026-10-04 for the unifying refactor and the vegetation twin guard (0.10.0), and modified on 2026-10-06 for the Forest Scale default (0.10.2) and for 16k worlds (0.10.3), and on 2026-10-07 for baked placements (0.10.4), and on 2026-10-13 for BC's own water (0.10.5), and for the forced genloc (0.10.5), and for lakes and clearing (0.10.5), and on 2026-10-26 for Upgrade World compatibility (0.10.7).
+# SPDX-License-Identifier: MIT
 #
 # Builds the plugin (Release) and runs every offline suite against it, one after another, memory-capped and niced:
 #   golden-tests      the reference recordings (tools/golden-tests/golden): any difference fails

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # Added by Wubarrk on 2026-10-26 for the editor pack (0.10.7).
+# SPDX-License-Identifier: MIT
 """The editor pack's independent reference: reads and writes the pack's files with the standard library only (struct, zlib), so that
 the C# writers and readers are checked against code that shares nothing with them. Run it as `python3 -I editor_ref.py ...`.
 

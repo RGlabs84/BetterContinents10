@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-08 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // Offline checks of what an undo and the check at world load do with a piece that an unbake made and that then moved (phase F1: 29,968 pieces
 // made, 29,967 found by the undo, one left real beside its own record). BakeMatch finds a piece of an unbake's that only dropped or was lifted

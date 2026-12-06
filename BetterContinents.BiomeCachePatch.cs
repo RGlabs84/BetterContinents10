@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-09-22 for alt-biome planting (0.8.1), and on 2026-09-25 for version-agnostic wording (0.9.1), and on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 
 using System;
 using System.IO;

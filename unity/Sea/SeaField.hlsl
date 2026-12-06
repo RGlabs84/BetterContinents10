@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-13 for BC's own water (0.10.5).
+// SPDX-License-Identifier: MIT
 // The sea field, read on the GPU. The twin of SeaField.cs in the mod: the same layout, the same arithmetic in the same order (SeaField.cs's header comment
 // is the contract; where this file and that one differ, that one is right).
 //

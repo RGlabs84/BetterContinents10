@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-13 for BC's own water (0.10.5).
+// SPDX-License-Identifier: MIT
 // BetterContinents/WaterProbe: a replacement shader for `bc water probe`. Camera.RenderWithShader(probe, "RenderType") draws every object whose shader has
 // RenderType=Transparent (the water, BC's and the game's) with this shader and with the object's own material properties. It writes the world position
 // of the displaced zone-water vertex into an RGBAFloat target (rgb = x, y, z; a = 1 for zone water, 0 for the far sea), so the C# side can compare the drawn

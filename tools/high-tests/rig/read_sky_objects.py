@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+# SPDX-License-Identifier: MIT
 #
 # Where the sky objects that keep their own height stand (FollowPlayer.m_lockYPos: Clouds, CloudCylinder, Distant_fog_planes, WaterPlane, OceanMist,
 # the lightning objects), by their world position, scale and mesh bounds as the game's main bundle has them: the world height range each covers

@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-13 for BC's own water (0.10.5).
+// SPDX-License-Identifier: MIT
 // The material-keeps-values probe (WATER-SHADER-FACTS.md, section 11): does a Material keep the values of properties with the same name when its shader
 // is changed (`material.shader = other`), including the values that the game writes without the shader declaring them (_depth, _WaterTime,
 // _UseGlobalWind), and does it get its old values back when the old shader is set again? BC's water goes onto the game's materials this way

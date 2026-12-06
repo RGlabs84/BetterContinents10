@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-09-29 for Expand World Data biomes (0.9.3), and modified on 2026-10-04 for the unifying refactor (0.10.0), and on 2026-10-26 for the Expand World Data 1.79 bridge modes (0.10.7).
+// SPDX-License-Identifier: MIT
 
 // Offline checks of Better Continents' support for the biomes Expand World Data adds, against the real
 // ExpandWorldData.dll 1.73.0 (the Hexium package, kept in libs-Tools/1.0/thirdparty/expand-world-data-2026-09-29):

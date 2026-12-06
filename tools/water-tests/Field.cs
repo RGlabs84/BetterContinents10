@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-13 for BC's own water (0.10.5).
+// SPDX-License-Identifier: MIT
 //
 // SeaField (SeaField.cs): the grid a radius gets, the distances against brute force, the same bytes whatever the threads, the sampler against a
 // transcription of the shader's arithmetic, the world's own rules (the layout of a bigger world, patched for real) against the scaled formula,

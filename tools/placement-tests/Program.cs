@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // Offline checks of the baked layer. Every static method named *Test of the partial class Tests runs (in the order of their names), so each
 // slice that works on the layer adds a Tests.<Slice>.cs of its own and nothing here changes. A test checks with C(ok, what), opens a

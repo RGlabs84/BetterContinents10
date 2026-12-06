@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // Patches (spec 5.3): a client assembles the new layer from the old one and the changed zones' blocks, byte for byte; a damaged patch is
 // refused (the client then asks for the whole layer).

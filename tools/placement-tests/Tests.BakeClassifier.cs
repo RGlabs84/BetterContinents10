@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // Offline checks of the in-game bake's classifier (BakeClassifier.cs): the eight rules each on a made-up prefab and their order,
 // StaticSafe, the groups the dry run reports, its report lines against the spec's example, and every piece prefab of the game's own

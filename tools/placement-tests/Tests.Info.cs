@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// SPDX-License-Identifier: MIT
 //
 // What a checked block leaves in the snapshot (ZoneInfo: the (source, id) of every Live record, how many records each in-game bake owns, the
 // zone's ground), that an edit shares it with the layer it grows from, and that a (source, id) is unique among the Live records of the whole layer

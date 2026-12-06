@@ -1,4 +1,5 @@
 // Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+// SPDX-License-Identifier: MIT
 //
 // Better Continents' DLL is built against BepInEx's HarmonyX, whose Harmony.Patch has a sixth parameter (an IL manipulator) that the Lib.Harmony this suite
 // runs on lacks: a method holding such a call cannot even be compiled here (DynamicPatch's PatchGetBaseHeight and Toggle's PatchDirectly). So the DLL is read

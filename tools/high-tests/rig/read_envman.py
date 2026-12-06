@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # Added by Wubarrk on 2026-10-06 for 16k worlds (0.10.3).
+# SPDX-License-Identifier: MIT
 #
 # Reads EnvMan's environments (fog density by time of day, the sky and cloud numbers) out of the game's own asset bundle d59cfac, so
 # that "how far can a player see" is a number from the game and not a guess. The fog is plain exponential, as the game's shaders have it
