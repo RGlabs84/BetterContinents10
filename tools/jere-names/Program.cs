@@ -17,7 +17,25 @@ using Mono.Cecil;
 
 internal static class Program
 {
-  const string Thirdparty = "/home/rohan/WubarrkCODING/libs-Tools/1.0/thirdparty/";
+  // libs-Tools: the environment variable BC_LIBS_TOOLS, else the folder beside this repository (found by walking up to BetterContinents.csproj), else the Linux box's path
+  // (0.11.2: the check ran on no other machine before).
+  static readonly string Thirdparty = FindLibs() + "/1.0/thirdparty/";
+
+  static string FindLibs()
+  {
+    var env = Environment.GetEnvironmentVariable("BC_LIBS_TOOLS");
+    if (!string.IsNullOrEmpty(env) && Directory.Exists(env))
+      return env!.Replace('\\', '/').TrimEnd('/');
+    for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
+      if (File.Exists(Path.Combine(dir.FullName, "BetterContinents.csproj")) && dir.Parent != null)
+      {
+        var beside = Path.Combine(dir.Parent.FullName, "libs-Tools");
+        if (Directory.Exists(beside))
+          return beside.Replace('\\', '/');
+        break;
+      }
+    return "/home/rohan/WubarrkCODING/libs-Tools";
+  }
 
   sealed record Dll(string Mod, string Version, string Path, string? Md5);
 
@@ -69,6 +87,7 @@ internal static class Program
     new("EWD", "Configuration.DistanceWiggleWidth (static float property)", "Upgrade/Game/ModBridge.cs", Kind.Method, ["ExpandWorldData.Configuration"], "get_DistanceWiggleWidth", [], "System.Single", true),
 
     // ---- Expand World Size (compatiblity/EWS.cs) ----
+    new("EWD", "Configuration.DataLocation (static bool property: its 'Location data' switch, 0.11.2)", "compatiblity/EWD.cs (LocationDataOn)", Kind.Method, ["ExpandWorldData.Configuration"], "get_DataLocation", [], "System.Boolean", true),
     new("EWS", "plugin id", "compatiblity/EWS.cs:11 (EWS.GUID)", Kind.Plugin, [], "expand_world_size"),
     new("EWS", "ZoneGrid.Width (static int field: the save grid's width)", "compatiblity/EWS.cs (spec P0-2)", Kind.Field,
       ["ExpandWorldSize.ZoneGrid"], "Width", null, "System.Int32", true, null, false),

@@ -200,20 +200,37 @@ public class WorldSizeHelper
     // server and on every client that joins, for the lake points of a world of 32000 m (up to 200,000: LakeMerge finds the same lakes).
     new Part(() => AccessTools.Method(typeof(WorldGenerator), nameof(WorldGenerator.MergePoints)), prefix: nameof(MergePointsPrefix)));
 
-  // Expand World Data, when installed, gives the locations its own distances at the world's size (its location data is
+  // Expand World Data, with its "Location data" on, gives the locations its own distances at the world's size (its location data is
   // in fractions of the world's radius, which Better Continents tells it: PatchWorldSize), so they are not scaled again.
+  // 0.11.2: with its "Location data" OFF (its default) it leaves every location's window as the game or a mod registered it, in metres of a 10000 m world, and up to 0.11.1
+  // nobody scaled them: on a world of 24000 m every boss and every location of a far biome (The Wastes' 7700 to 10000 m) was looked for inside 10000 m. Better Continents
+  // scales them then, as it does without Expand World Data.
   internal static bool ScalesLocationDistances = true;
+
+  /// <summary>Whether Better Continents scales the locations' distance windows itself (pure): always without Expand World Data; with it, only when its "Location data" is known
+  /// to be off. A switch that cannot be read (null) is taken for on, as up to 0.11.1: a window scaled twice would be worse than one not scaled.</summary>
+  internal static bool ShouldScaleLocationDistances(bool ewdInstalled, bool? ewdLocationData) => !ewdInstalled || ewdLocationData == false;
 
   internal static void PatchLayout(Harmony harmony, WorldGeometry size)
   {
-    ScalesLocationDistances = !EWD.Installed;
+    var ewdLocationData = EWD.Installed ? EWD.LocationDataOn() : false;
+    ScalesLocationDistances = ShouldScaleLocationDistances(EWD.Installed, ewdLocationData);
     var was = Layout.Patched;
-    if (Layout.Update(harmony, size))
+    // Who scales the windows is part of what the patches were made for (the locations' transpiler writes it in): a change of it patches again.
+    if (Layout.Update(harmony, size, ScalesLocationDistances))
     {
       if (Layout.Patched)
+      {
+        string windows = !EWD.Installed ? $" and their distances from the centre are x{LayoutRatio:0.###}"
+          : ScalesLocationDistances ? $" and their distances from the centre are x{LayoutRatio:0.###} (Expand World Data's 'Location data' is off, so it leaves them to Better Continents)"
+          : ewdLocationData == true ? " (their distances from the centre are Expand World Data's: its 'Location data' is on)"
+          : " (their distances from the centre are left to Expand World Data)";
         BetterContinents.Log($"The world is laid out to its size ({size}): the alt-biome grid is {LayoutGrid.Size} points of {LayoutGrid.Pixel} m, "
-          + $"the locations are placed within {size.WorldRadius} m{(ScalesLocationDistances ? $" and their distances from the centre are x{LayoutRatio:0.###}" : "")}, "
+          + $"the locations are placed within {size.WorldRadius} m{windows}, "
           + $"and the game's own biome bands, Ashlands, Deep North, lakes and rivers are x{LayoutRatio:0.###}.");
+        if (EWD.Installed && ewdLocationData == null)
+          BetterContinents.LogWarning("Expand World Data is installed, but its 'Location data' switch could not be read: the locations' distance windows are left to it, as before 0.11.2. If that switch is off, they are NOT scaled to this world's size (bosses and far locations are then looked for inside 10000 m).");
+      }
       else if (was)
         BetterContinents.Log("The world is laid out as vanilla's.");
     }

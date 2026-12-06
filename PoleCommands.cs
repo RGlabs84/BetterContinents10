@@ -1,4 +1,4 @@
-// Added by Wubarrk on 2026-11-24 for the pole fixes on plain Expand World Size worlds (0.11.0).
+// Added by Wubarrk on 2026-11-24 for the pole fixes on plain Expand World Size worlds (0.11.0), and modified on 2026-12-06 for the shader rings' scale (0.11.2).
 // SPDX-License-Identifier: MIT
 
 using System;
@@ -41,6 +41,9 @@ internal static class PoleCommands
     {
       foreach (var line in State(PoleFixes.Active, PoleFixes.SwitchOn, PoleFixes.Active ? PoleFixes.Stretch : BiomeUpgrade.Game.ModBridge.Stretch(), InWorldNow(), BetterContinents.Settings.EnabledForThisWorld))
         output(line);
+      output(ShaderRings(PoleFixes.ShaderScale, PoleFixes.Active, PoleFixes.ShaderScaleIsLayout, PoleShaderSwap.Enabled is { Value: true }, PoleShaderSwap.State));
+      if (PoleFixes.ShaderRegions)
+        output(ShaderRegions(PoleShaderSwap.Enabled is { Value: true }, PoleShaderSwap.State));
       return;
     }
     if (words.Length == 3 && words[0].Equals("at", StringComparison.OrdinalIgnoreCase)
@@ -51,6 +54,8 @@ internal static class PoleCommands
         output(line);
       foreach (var line in Probe(x, z, s))
         output(line);
+      if (PoleFixes.ShaderRegions)
+        output(ShaderLook(PoleShaderRegions.LookAt(x, z)));
       return;
     }
     output("bc_poles: " + Usage);
@@ -69,6 +74,27 @@ internal static class PoleCommands
     if (!active)
       yield return $"{Tag} they are on only with the switch on, a stretch other than 1, and a loaded world that does not use Better Continents";
   }
+
+  /// <summary>The rings the game's shaders draw (the snow look), in words (pure): the scale the copies are wanted at and where it comes from.</summary>
+  internal static string ShaderRings(float scale, bool fixesActive, bool fromLayout, bool swapOn, string swapState)
+  {
+    string from = fixesActive ? "Expand World Size's stretch" : fromLayout ? "this world's own layout: World Size / 10000" : "the game's own rings";
+    string where = scale != 1f
+      ? $"Deep North snow look from {F(12000.0 * scale)} m round a centre {F(4000.0 * scale)} m south (the axis: z = {F(8000.0 * scale)})"
+      : "Deep North snow look from 12000 m round a centre 4000 m south (the axis: z = 8000)";
+    string swap = scale == 1f ? "no shader copies are needed" : swapOn ? $"'Pole Shader Swap (experimental)' is on ({swapState})" : "'Pole Shader Swap (experimental)' is OFF, so the shaders still draw the game's circle";
+    return $"{Tag} shader rings: scale {F(scale)} ({from}); {where}; {swap}";
+  }
+
+  /// <summary>The looks by region, in words (pure): said when the world's Deep North or Ashlands come from its maps.</summary>
+  internal static string ShaderRegions(bool swapOn, string swapState) =>
+    $"{Tag} shader regions: this world's Deep North or Ashlands come from its maps, so the ring above is not used: "
+    + (swapOn ? $"the snow look and the Ashlands' look are given object by object where the world has them, with a soft edge; the ground keeps its biome's own look ({swapState})"
+              : "with 'Pole Shader Swap (experimental)' on they would be given where the world has them; it is OFF, so the shaders draw the game's two circles");
+
+  /// <summary>The look a place gets by region, in words (pure).</summary>
+  internal static string ShaderLook(PoleShaderRegions.Look look) =>
+    $"{Tag} shader look here (by region): " + (look == PoleShaderRegions.Look.Deep ? "the Deep North's (snow)" : look == PoleShaderRegions.Look.Ash ? "the Ashlands'" : "neither");
 
   /// <summary>What each consumer of the poles answers at a real position, before the fixes and after them (pure: the game's functions and PoleFixes' arithmetic).</summary>
   internal static IEnumerable<string> Probe(float x, float z, float s)

@@ -177,11 +177,34 @@ internal static partial class Program
     Expect("WorldGenerator.FindStreamStartPoint: streams' sources within 20000 m either way", "FindStreamStartPointTranspiler", "WorldGenerator.FindStreamStartPoint",
       "ldc.r4 -10000 -> ldc.r4 -20000", "ldc.r4 10000 -> ldc.r4 20000", "ldc.r4 -10000 -> ldc.r4 -20000", "ldc.r4 10000 -> ldc.r4 20000");
 
-    // Expand World Data installed: it gives the locations their distances at the world's size itself.
+    // Expand World Data installed with its "Location data" on: it gives the locations their distances at the world's size itself.
     WorldSizeHelper.ScalesLocationDistances = false;
-    ExpectEdits("with Expand World Data: only the search from the centre changes", "GenerateLocationsTranspiler", "ZoneSystem.GenerateLocationsTimeSliced",
+    ExpectEdits("with Expand World Data's Location data on: only the search from the centre changes", "GenerateLocationsTranspiler", "ZoneSystem.GenerateLocationsTimeSliced",
       "ldc.r4 10000 -> ldc.r4 20000");
     WorldSizeHelper.ScalesLocationDistances = true;
+
+    // 0.11.2: who scales the locations' distance windows.
+    Check(WorldSizeHelper.ShouldScaleLocationDistances(false, false) && WorldSizeHelper.ShouldScaleLocationDistances(false, null) && WorldSizeHelper.ShouldScaleLocationDistances(false, true),
+      "without Expand World Data: Better Continents scales the locations' windows, whatever is said of a switch that is not there");
+    Check(WorldSizeHelper.ShouldScaleLocationDistances(true, false),
+      "Expand World Data installed, its 'Location data' OFF (its default): it leaves the windows as registered, so Better Continents scales them (up to 0.11.1 nobody did)");
+    Check(!WorldSizeHelper.ShouldScaleLocationDistances(true, true), "Expand World Data installed, 'Location data' on: its yaml's fractions of the radius are the windows; not scaled again");
+    Check(!WorldSizeHelper.ShouldScaleLocationDistances(true, null), "Expand World Data installed, the switch unreadable: left to it, as before 0.11.2 (never scaled twice)");
+    var savedSource = EWD.LocationDataSource;
+    try
+    {
+      EWD.LocationDataSource = () => false;
+      Check(EWD.LocationDataOn() == false, "the tests' source answers in place of Expand World Data (off)");
+      EWD.LocationDataSource = () => null;
+      Check(EWD.LocationDataOn() == null, "... (unreadable)");
+      EWD.LocationDataSource = null;
+      if (!EWD.Installed)
+        Check(EWD.LocationDataOn() == false, "Expand World Data not installed: its 'Location data' is not on");
+    }
+    finally
+    {
+      EWD.LocationDataSource = savedSource;
+    }
 
     // An odd size: the same floats the layout's own sums give.
     var odd = new WorldGeometry(12345.6f, 777.7f);

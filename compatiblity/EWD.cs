@@ -15,6 +15,31 @@ public class EWD
   // Whether Expand World Data is installed (found by Run).
   internal static bool Installed => Assembly != null;
   private static MethodInfo? SetSize;
+  // 0.11.2: Expand World Data's "Location data" switch (ExpandWorldData.Configuration.DataLocation; OFF by default). Only with it on does Expand World Data make the locations
+  // from its yaml, where a distance window is a fraction of the world's radius (LocationManager: m_minDistance = minDistance * WorldInfo.Radius), so that the windows follow the
+  // world's size by its hand. With it off it leaves every location as the game or a mod registered it: metres of a 10000 m world.
+  private static PropertyInfo? DataLocation;
+  // The offline tests: the answer in place of Expand World Data's own.
+  internal static Func<bool?>? LocationDataSource;
+
+  /// <summary>Whether Expand World Data gives the locations their distance windows at the world's size: true with its "Location data" on; false with it off, or when Expand World
+  /// Data is not installed; null when it is installed and the switch cannot be read (a release this does not know, or its configuration is not bound yet).</summary>
+  internal static bool? LocationDataOn()
+  {
+    if (LocationDataSource != null)
+      return LocationDataSource();
+    if (Assembly == null)
+      return false;
+    try
+    {
+      DataLocation ??= FindType(Assembly, "Configuration", "DataLocation", "ExpandWorldData")?.GetProperty("DataLocation", BindingFlags.Public | BindingFlags.Static);
+      return DataLocation?.GetValue(null) is bool on ? on : null;
+    }
+    catch (Exception)
+    {
+      return null;
+    }
+  }
   // Expand World Data's biome names (BiomeManager.TryGetBiome / TryGetDisplayName): the biomes it adds from its
   // expand_biomes yaml, by name, in both directions. It also patches Enum.TryParse and Enum.GetName for biomes, but
   // asking it directly does not depend on those patches reaching Better Continents' own calls.
@@ -81,6 +106,7 @@ public class EWD
   internal static string Bind(Assembly assembly, string version)
   {
     Assembly = assembly;
+    DataLocation = null;
     BindBiomeNames();
     var sizeBound = BindSize();
     var line = $"\"Expand World Data\" {version} detected. Bridge: {BindingSummary()}; {ResolvedTypes()}.";

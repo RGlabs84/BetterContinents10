@@ -6,13 +6,77 @@
 [![Multiplayer Compatible](https://img.shields.io/badge/Multiplayer-Server_Synced-blue.svg)]()
 [![Framework](https://img.shields.io/badge/Requires-BepInEx-red.svg)]()
 [![Compatibility](https://img.shields.io/badge/Target-Valheim_1.0-brightgreen.svg)]()
-[![Version](https://img.shields.io/badge/Version-0.11.0-lightgrey.svg)]()
+[![Version](https://img.shields.io/badge/Version-0.11.2-lightgrey.svg)]()
 
 > *"The Allfather did not carve the Tenth Realm in a single stroke. With hammer and chisel, the jagged peaks were raised, deep fjords torn open, and ancient oceans poured into the abyss. Take up the chisel, Viking, and shape the continents to your will."*
 
 **Better Continents** is a total procedural and bitmap overhaul of Valheim's world generation. It gives world builders, server administrators, and cartographers complete control over terrain generation—allowing you to replace or augment vanilla landmasses with custom heightmaps, bespoke biome layouts, precision spawn placements, and intricate multi-layered noise. 
 
 Whether you want to import a real-world map of Earth, recreate Middle-earth, sculpt realistic mountain ranges, or carve an unforgiving archipelago for a hardcore survival campaign, Better Continents makes it possible.
+
+<a id="world-region-shader-api"></a>
+## 🔌 For mod authors: `WorldRegionShader.API`
+
+> **Status: a proposal (draft 2, 2026-12-06). The public API below is not in any release yet.** Better Continents 0.11.2 ships the machinery it would stand on, as internal classes. The full text, with the limits and the open questions, is **[docs/WORLD-REGION-SHADER-API.md](docs/WORLD-REGION-SHADER-API.md)**. Comments are welcome in this repository's issues.
+
+Valheim's shaders draw the Deep North's snow look and the Ashlands' look by two circles that are numbers compiled into them. No material property or shader global can move them, so a mod that wants another look has to swap the shader, and only one swap can win. `WorldRegionShader.API` is one small static class, so that one mod owns that swap and every other mod can ask about it or have a say in it:
+
+| Layer | A mod can | Members |
+|:--|:--|:--|
+| **Identity** (ask) | learn whether a shader is a patched copy and which game shader it stands for, instead of matching names or reading private fields | `Version`, `Mode`, `Changed`, `CoveredShaders`, `IsCopy(shader)`, `GameShader(shader)`, `CurrentFor(gameShaderName)` |
+| **Regions** (say) | say where the world's Deep North and Ashlands looks are: a scaled ring, or a region for every point | `SetRingScale(owner, scale)`, `SetRegionSource(owner, regionAt, priority)`, `RegionAt(x, z)` |
+| **Objects** (join in) | get the same treatment for objects it spawns or draws itself | `ApplyRegion(root, region)`, `MaterialFor(material, region)` |
+
+```csharp
+namespace WorldRegionShader;
+
+public static class API
+{
+  public const int Version = 1;
+  public static string Mode { get; }                       // "off", "scale 2.4" or "regions"
+  public static event Action Changed;                      // copies were loaded or given back
+
+  public static IReadOnlyList<string> CoveredShaders { get; }
+  public static bool IsCopy(Shader shader);
+  public static Shader GameShader(Shader shader);          // the game's own shader for a copy
+  public static Shader CurrentFor(string gameShaderName);
+
+  public const int RegionNone = 0, RegionDeepNorth = 1, RegionAshlands = 2;
+  public static void SetRingScale(string owner, float scale);
+  public static void SetRegionSource(string owner, Func<float, float, int> regionAt, int priority);
+  public static int RegionAt(float x, float z);
+
+  public static void ApplyRegion(GameObject root, int region);
+  public static Material MaterialFor(Material material, int region);
+}
+```
+
+Every signature uses plain types, and the full type name is the contract, not the assembly: a caller needs no reference to any DLL and does nothing when no host is installed.
+
+```csharp
+Type api = null;
+foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+  if ((api = assembly.GetType("WorldRegionShader.API")) != null) break;   // whichever plugin hosts it
+if (api == null) return;                                                  // no host installed: nothing to do
+api.GetMethod("SetRingScale", new[] { typeof(string), typeof(float) })?.Invoke(null, new object[] { "expand_world_size", stretch });
+```
+
+**What exists today, in 0.11.2** (internal, behind `Pole Shader Swap (experimental)`): the patcher that makes the copies on the player's machine from the player's own game files (nothing of Iron Gate's is shipped), the one-time cache, the swap and its restore, the ring scale, and the looks by region with a soft, wandering edge. Seen in a game on Direct3D 11, Direct3D 12 and Vulkan on one machine.
+
+**APIs that are already released:** `BetterContinents.BiomeApi` (since 0.11.0: `RegisterBiome`, `CoversBiome`, `EdgeDistance`) and the upgrade core's `BiomeUpgrade.Game.Api` (since 0.11.0), both described below and in `HexiumDist/CHANGELOG.md`.
+
+<a id="whats-new-in-0112"></a>
+## What's new in 0.11.2
+
+### ❄️ Snow and ash where your world has them
+* **`Pole Shader Regions`** (`[13 BetterContinents.BiomeUpgrade]`, on by default; it only acts with `Pole Shader Swap (experimental)` on, which stays off by default and is each player's own switch). On a world whose Deep North or Ashlands come from its maps (a biome map, or a cold map or heat map with a scale above 0), the looks the game's shaders draw by two fixed circles no longer follow any circle. Trees, rocks and build pieces get the Deep North's look where the world's own Deep North is, the Ashlands' look where its Ashlands are, and neither anywhere else. The ground keeps its biome's own look everywhere.
+* **A soft edge:** the region is blurred over about 60 m round each object and compared with a smooth noise, so the snow line wanders up to about 40 m to either side of the painted border instead of following map pixels, the same on every machine.
+* **A world without such maps keeps a ring, at its own size:** on a world Better Continents lays out to its own `World Size`, the patched copies are made for `World Size / 10000` (at 24,000 m the snow look begins at z = +19,200 m on the axis, not at +8,000 m).
+* **Locations on a big world with Expand World Data:** with its `Location data` switch off (its default), nobody scaled the locations' distance windows to the world's size, so bosses and far locations were looked for inside 10,000 m. Better Continents now reads that switch and scales the windows itself when it is off. Placed locations do not move.
+* **Seen in a game**, unattended, on a new 24,000 m world with a painted biome map and a heat map: Direct3D 11 (10 of 10 places with the look of their region, each region's own weather, four borders without squares, everything restored), and a shorter run each on Direct3D 12 and Vulkan. **Not seen:** a world with Expand World Data in the game, two players on one server, and the ring scale on a world without maps (those were checked offline only).
+* `bc_poles` says whether the world's looks go by region, and `bc_poles at <x> <z>` which look a place gets.
+* **0.11.1** (2026-12-02): the patched shader copies keep the game's own shader names, so mods that recognise the game's materials by shader name see them again (Runic's stations, Graphics Overdrive's ray-traced leaves, Better Continents' own baked shadow proxies).
+* Details: `HexiumDist/CHANGELOG.md`.
 
 <a id="whats-new-in-0110"></a>
 ## What's new in 0.11.0
@@ -112,6 +176,8 @@ An export can also write an **editor pack**: a folder `editor/` with the ground 
 <details>
 <summary>📜 <b>Contents</b></summary>
 
+- [🔌 For mod authors: WorldRegionShader.API (proposal)](#world-region-shader-api)
+- [What's new in 0.11.2](#whats-new-in-0112)
 - [What's new in 0.11.0](#whats-new-in-0110)
 - [What's new in 0.10.7](#whats-new-in-0107)
 - [Previous Releases (0.10.6, 0.10.5 & 0.10.4)](#previous-releases)

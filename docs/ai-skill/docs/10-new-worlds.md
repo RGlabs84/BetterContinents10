@@ -166,8 +166,11 @@ World Size / 10,000:
   at a 16,350 m radius, and about 0.8 GB and about 5 s at 32,764 m (measured on one machine with 32 cores; Better
   Continents builds it on every core, where the game's own way takes 29 s on one).
 * **The locations** are searched for within World Size, and the distance window each one keeps in `m_minDistance` and
-  `m_maxDistance` is multiplied by World Size / 10,000 (not under Expand World Data, whose location data is already in
-  fractions of the radius): at World Size 15,000, Hildir's cavern (1,000 to 8,000 m in vanilla) is placed 1,500 to
+  `m_maxDistance` is multiplied by World Size / 10,000. With Expand World Data installed it depends on its `Location data`
+  switch (off by default): on, its yaml's windows are fractions of the radius and Better Continents leaves them alone; off,
+  Expand World Data leaves every window as registered, and since 0.11.2 Better Continents scales them (up to 0.11.1 nobody
+  did, so on a big world every boss and far location was looked for inside 10,000 m; the log's "The world is laid out to its
+  size" line says who scales them). At World Size 15,000, Hildir's cavern (1,000 to 8,000 m in vanilla) is placed 1,500 to
   12,000 m out. The second window that four locations set, `m_minDistanceFromCenter` and `m_maxDistanceFromCenter`, is
   **not** scaled, because the game checks it as it is: the frozen ships want Deep North water 8,000 to 9,750 m from the
   centre in a world of any size, and the combat ruin, the big rock clearing and the ancient upgrade station keep their
@@ -201,7 +204,8 @@ What this means when you author:
 * Location **quantities** are the game's: a world with twice the radius has the same number of each location over four
   times the area, so the density of dungeons, altars and ruins falls with the square of the size.
 * The game's **Deep North circle**, centred at (0, -4,000) with a radius of about 12,000 m, does not grow with the
-  world. The terrain shader's Deep North look keeps to it, so a big world gets that look far from the north. The calm sea
+  world. The terrain shader's Deep North look keeps to it, so a big world gets that look far from the north (since 0.11.2
+  `Pole Shader Swap (experimental)` can move that circle to the world's own scale: chapter 14, part 5). The calm sea
   (since 0.10.5) and the red of the Ashlands sea follow the world: draw Deep North over the sea you want calm and heat over
   the sea you want red (chapters 2, 3 and 13).
 * The workspace's generator and checkers (`gen.py`, `check.py`, `altbiomes.py`, `locations.py`) assume the default

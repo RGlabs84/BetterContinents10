@@ -22,11 +22,11 @@ internal static class Bridge
 {
   public static readonly Dictionary<string, (string Dll, string Version)> Releases = new()
   {
-    ["bridge173"] = ("/home/rohan/WubarrkCODING/libs-Tools/1.0/thirdparty/expand-world-data-2026-09-29/ExpandWorldData-1.73.0/ExpandWorldData.dll", "1.73"),
-    ["bridge179"] = ("/home/rohan/WubarrkCODING/libs-Tools/1.0/thirdparty/expand-world-data-2026-10-26/ExpandWorldData-1.79.0/ExpandWorldData.dll", "1.79"),
+    ["bridge173"] = (LibsPath.Root + "/1.0/thirdparty/expand-world-data-2026-09-29/ExpandWorldData-1.73.0/ExpandWorldData.dll", "1.73"),
+    ["bridge179"] = (LibsPath.Root + "/1.0/thirdparty/expand-world-data-2026-10-26/ExpandWorldData-1.79.0/ExpandWorldData.dll", "1.79"),
     // Expand World Data 1.82.0 (2026-11-25, built for Valheim 1.0.30, clean against it without the compatibility shims): the copy the lab verified, in libs-Tools.
-    ["bridge182"] = ("/home/rohan/WubarrkCODING/libs-Tools/1.0/thirdparty/expand-world-data-2026-11-25/ExpandWorldData-1.82.0/ExpandWorldData.dll", "1.82"),
-    ["bridge183"] = ("/home/rohan/WubarrkCODING/libs-Tools/1.0/thirdparty/expand-world-data-2026-11-25/ExpandWorldData-1.83.0/ExpandWorldData.dll", "1.83"),
+    ["bridge182"] = (LibsPath.Root + "/1.0/thirdparty/expand-world-data-2026-11-25/ExpandWorldData-1.82.0/ExpandWorldData.dll", "1.82"),
+    ["bridge183"] = (LibsPath.Root + "/1.0/thirdparty/expand-world-data-2026-11-25/ExpandWorldData-1.83.0/ExpandWorldData.dll", "1.83"),
   };
 
   // Expand World Data 1.80.0 (New Dawn's) is not in libs-Tools: the lab (WastesWorldLab) downloaded the Thunderstore package, with the checksums it recorded. The zip is read as data
@@ -111,6 +111,33 @@ internal static class Bridge
     }]);
     EWD.BindBiomeNames(ewd);
     Program.C(EWD.BindSize(), "WorldInfo.Set binds");
+
+    // 0.11.2: Expand World Data's "Location data" switch, which decides who scales the locations' distance windows on a world laid out to its own size (WorldSizeHelper.PatchLayout).
+    Program.Section("Expand World Data's 'Location data' switch is read (0.11.2)");
+    var configuration = EWD.FindType(ewd, "Configuration", "DataLocation", "ExpandWorldData");
+    var entryField = configuration?.GetField("configDataLocation", BindingFlags.Public | BindingFlags.Static);
+    Program.C(configuration?.GetProperty("DataLocation", BindingFlags.Public | BindingFlags.Static)?.PropertyType == typeof(bool) && entryField?.FieldType == typeof(BepInEx.Configuration.ConfigEntry<bool>),
+      $"Configuration.DataLocation (static bool) and its entry are found ({configuration?.FullName})");
+    if (entryField?.FieldType == typeof(BepInEx.Configuration.ConfigEntry<bool>))
+    {
+      var bound = entryField.GetValue(null);
+      if (bound == null)
+        Program.C(EWD.LocationDataOn() == null, "before Expand World Data has bound its configuration the switch reads as unknown (null), never as off");
+      try
+      {
+        var file = new BepInEx.Configuration.ConfigFile(Path.Combine(work, "ewd-location-data-" + mode + ".cfg"), false);
+        var entry = file.Bind("1. General", "Location data", false, "Use location data");
+        entryField.SetValue(null, entry);
+        Program.C(EWD.LocationDataOn() == false, "'Location data' off (Expand World Data's default): read as off, so Better Continents scales the locations' windows");
+        Program.C(WorldSizeHelper.ShouldScaleLocationDistances(true, EWD.LocationDataOn()), "... ShouldScaleLocationDistances says so");
+        entry.Value = true;
+        Program.C(EWD.LocationDataOn() == true && !WorldSizeHelper.ShouldScaleLocationDistances(true, EWD.LocationDataOn()), "'Location data' on: read as on, and Better Continents leaves the windows to Expand World Data");
+      }
+      finally
+      {
+        entryField.SetValue(null, bound);
+      }
+    }
     Program.C(EWD.TryGetBiome("deadwastes", out var added) && added == (Heightmap.Biome)0x400, "EWD.TryGetBiome(\"deadwastes\") = 0x400");
     Program.C(EWD.TryGetName((Heightmap.Biome)0x400, out var name) && name == "DeadWastes", "EWD.TryGetName(0x400) = DeadWastes");
     Program.C(EWD.TryGetBiome("meadows", out var meadows) && meadows == Heightmap.Biome.Meadows, "vanilla names resolve too");

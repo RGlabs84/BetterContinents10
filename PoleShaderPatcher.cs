@@ -1,4 +1,4 @@
-// Added by Wubarrk on 2026-11-24 for the pole shader swap (0.11.0, stage 2 + 3: the patcher inside Better Continents).
+// Added by Wubarrk on 2026-11-24 for the pole shader swap (0.11.0, stage 2 + 3: the patcher inside Better Continents), and modified on 2026-12-06 for rings that are everywhere or nowhere (0.11.2).
 // SPDX-License-Identifier: MIT
 
 using System;
@@ -31,6 +31,54 @@ namespace BetterContinents;
 // throws PoleShaderPatchException: the caller keeps the game's own shaders.
 internal sealed class PoleShaderPatchException(string message) : Exception(message);
 
+// WHAT THE RINGS OF A COPY ARE (0.11.2). Up to 0.11.1 a copy had one number, the stretch S, and every ring number was the game's times S. A copy can now also have a ring that is
+// EVERYWHERE or NOWHERE: the shaders test "distance from the ring's centre > radius + wobble", so a radius far below zero (-9999) is passed at every point of any world and a radius
+// past any world's edge (99999, where the game's worlds end at 65,500 m) at none. Both numbers have the width of the game's own literals (12000.0 and 11987.5: seven characters), so
+// the OpenGL text keeps its length. The Deep North's ring (12000) and the Ashlands' (11987.5) are different literals, so each is set on its own.
+// With these, three copies of a shader give three looks, "the Deep North's everywhere", "the Ashlands' everywhere" and "neither", and the look is chosen object by object and zone by
+// zone from the world's own Deep North and Ashlands (PoleShaderRegions): the rings compiled into the shaders no longer decide anything.
+internal enum RingMode { Scaled, Always, Never }
+
+internal readonly struct PoleRings
+{
+  public const double AlwaysRadius = -9999, NeverRadius = 99999;
+  private const double GameDeep = 12000, GameAsh = 11987.5;
+
+  /// <summary>The scale of every ring number that is not Always or Never (the centre 4000 and the wobble 100 always follow it).</summary>
+  public readonly double Scale;
+  public readonly RingMode Deep, Ash;
+
+  public PoleRings(double scale, RingMode deep = RingMode.Scaled, RingMode ash = RingMode.Scaled)
+  {
+    Scale = scale;
+    Deep = deep;
+    Ash = ash;
+  }
+
+  /// <summary>A plain stretch, as up to 0.11.1: every caller that passes a number means this.</summary>
+  public static implicit operator PoleRings(double scale) => new(scale);
+
+  /// <summary>The three looks of a world whose Deep North and Ashlands are painted: neither ring anywhere, the Deep North's everywhere, the Ashlands' everywhere.</summary>
+  public static readonly PoleRings Neither = new(1, RingMode.Never, RingMode.Never);
+  public static readonly PoleRings DeepEverywhere = new(1, RingMode.Always, RingMode.Never);
+  public static readonly PoleRings AshEverywhere = new(1, RingMode.Never, RingMode.Always);
+
+  public bool Plain => Deep == RingMode.Scaled && Ash == RingMode.Scaled;
+  /// <summary>Nothing changes: the game's own numbers.</summary>
+  public bool Identity => Plain && Scale == 1;
+  public double DeepRadius => Radius(Deep, GameDeep);
+  public double AshRadius => Radius(Ash, GameAsh);
+  private double Radius(RingMode mode, double game) => mode == RingMode.Always ? AlwaysRadius : mode == RingMode.Never ? NeverRadius : game * Scale;
+  /// <summary>The radius a literal of the game's (12000 or 11987.5) becomes.</summary>
+  public double RadiusFor(double game) => game == GameDeep ? DeepRadius : AshRadius;
+
+  /// <summary>What names the copies (cache file, bundle, archive, shader identity, Vulkan module hashes): the stretch as up to 0.11.1 ("2", "2.4"), with two letters behind it when a
+  /// ring is everywhere or nowhere: the Deep North's then the Ashlands' (s = scaled, a = always, n = never), as in "1nn", "1an", "1na".</summary>
+  public string Tag => PoleShaderPatcher.G(Scale) + (Plain ? "" : Letter(Deep) + Letter(Ash));
+  private static string Letter(RingMode mode) => mode == RingMode.Always ? "a" : mode == RingMode.Never ? "n" : "s";
+  public override string ToString() => Tag;
+}
+
 internal sealed class PatchStats
 {
   private readonly SortedDictionary<string, int> counts = [];
@@ -52,9 +100,12 @@ internal static class PoleShaderPatcher
   internal static string G(double s) => s.ToString("G6", CultureInfo.InvariantCulture);
 
   /// <summary>A new 16-byte identity derived from an old one and S (deterministic): md5(old + "|pole|S").</summary>
-  internal static byte[] Retag(byte[] old16, double s)
+  internal static byte[] Retag(byte[] old16, double s) => Retag(old16, G(s));
+
+  /// <summary>The same for the rings' tag (PoleRings.Tag, which is G(S) for a plain stretch).</summary>
+  internal static byte[] Retag(byte[] old16, string tag)
   {
-    var tail = Encoding.ASCII.GetBytes("|pole|" + G(s));
+    var tail = Encoding.ASCII.GetBytes("|pole|" + tag);
     var data = new byte[old16.Length + tail.Length];
     Buffer.BlockCopy(old16, 0, data, 0, old16.Length);
     Buffer.BlockCopy(tail, 0, data, old16.Length, tail.Length);
@@ -62,10 +113,12 @@ internal static class PoleShaderPatcher
     return md5.ComputeHash(data);
   }
 
-  internal static string RetagName(string old, double s)
+  internal static string RetagName(string old, double s) => RetagName(old, G(s));
+
+  internal static string RetagName(string old, string tag)
   {
     using var md5 = MD5.Create();
-    var h = md5.ComputeHash(Encoding.UTF8.GetBytes(old + "|pole|" + G(s)));
+    var h = md5.ComputeHash(Encoding.UTF8.GetBytes(old + "|pole|" + tag));
     var sb = new StringBuilder();
     foreach (var b in h) sb.Append(b.ToString("x2"));
     return sb.ToString();
@@ -79,7 +132,7 @@ internal static class PoleShaderPatcher
   private static int Align4(int n) => (n + 3) & ~3;
 
   /// <summary>Patches every ring program of one platform. blobs[j] are the decompressed blobs (the table is in blobs[0]); they are changed in place.</summary>
-  internal static void PatchPlatform(int platform, byte[][] blobs, double s, string shaderName, PatchStats stats)
+  internal static void PatchPlatform(int platform, byte[][] blobs, PoleRings s, string shaderName, PatchStats stats)
   {
     if (platform != GlCore && platform != Vulkan && platform != D3D11)
       return;   // another API's programs stay as they are (the swap only loads the platforms of this machine; the caller says which it patched)
@@ -162,8 +215,9 @@ internal static class PoleShaderPatcher
     return text;
   }
 
-  internal static byte[] PatchGlsl(byte[] codeBytes, double s, PatchStats stats)
+  internal static byte[] PatchGlsl(byte[] codeBytes, PoleRings rings, PatchStats stats)
   {
+    double s = rings.Scale;
     string text = Latin1.GetString(codeBytes);
     var lines = text.Split('\n');
     var ends = new List<int>();
@@ -183,12 +237,12 @@ internal static class PoleShaderPatcher
       Match m, m2;
       if ((m = RingLine.Match(l)).Success)
       {
-        o = m.Groups[1].Value + SameWidth("100.0", 100 * s) + m.Groups[2].Value + SameWidth(m.Groups[3].Value, double.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture) * s) + ";";
+        o = m.Groups[1].Value + SameWidth("100.0", 100 * s) + m.Groups[2].Value + SameWidth(m.Groups[3].Value, rings.RadiusFor(double.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture))) + ";";
         stats.Add("ring-end");
       }
       else if ((m2 = RingLine2.Match(l)).Success)
       {
-        string a = SameWidth("100.0", 100 * s), b = SameWidth("12000.0", 12000 * s);
+        string a = SameWidth("100.0", 100 * s), b = SameWidth("12000.0", rings.DeepRadius);
         o = m2.Groups[1].Value + a + ", " + a + m2.Groups[2].Value + b + ", " + b + m2.Groups[3].Value;
         stats.Add("ring-end-vec2");
       }
@@ -212,7 +266,7 @@ internal static class PoleShaderPatcher
     }
     if (!changedAny) return codeBytes;
     var res = string.Join("\n", lines);
-    if (s != 1 && (res.Contains("12000.0") || res.Contains("11987.5")))
+    if ((rings.DeepRadius != 12000 && res.Contains("12000.0")) || (rings.AshRadius != 11987.5 && res.Contains("11987.5")))
       throw new PoleShaderPatchException("12000.0 or 11987.5 left over after patching");
     var bytes = Latin1.GetBytes(res);
     if (bytes.Length != codeBytes.Length) throw new PoleShaderPatchException("text length changed");
@@ -224,13 +278,14 @@ internal static class PoleShaderPatcher
   private static readonly float[] SpvConsts = [12000f, 11987.5f, 4000f, -4000f, 4000.5f, 3999.5f, 100f];
   private static readonly string[] SpvNames = ["12000", "11987.5", "4000", "-4000", "4000.5", "3999.5", "100"];
 
-  internal static byte[] PatchSpirv(byte[] code, double s, PatchStats stats, bool wobble)
+  internal static byte[] PatchSpirv(byte[] code, PoleRings rings, PatchStats stats, bool wobble)
   {
+    double s = rings.Scale;
     var pats = new uint[SpvConsts.Length];
     for (int k = 0; k < pats.Length; k++) pats[k] = Bits(SpvConsts[k]);
     var newValue = new float[]
     {
-      (float)(12000 * s), (float)(11987.5 * s), (float)(4000 * s), (float)(-4000 * s), (float)(4000 * s + 0.5), (float)(4000 * s - 0.5), (float)(100 * s),
+      (float)rings.DeepRadius, (float)rings.AshRadius, (float)(4000 * s), (float)(-4000 * s), (float)(4000 * s + 0.5), (float)(4000 * s - 0.5), (float)(100 * s),
     };
     var found = new List<int>[pats.Length];
     for (int k = 0; k < found.Length; k++) found[k] = [];
@@ -261,7 +316,7 @@ internal static class PoleShaderPatcher
         stats.Add("spv-" + SpvNames[k]);
       }
     }
-    return s != 1 ? RetagVulkanModules(code, b, s, stats) : b;
+    return !rings.Identity ? RetagVulkanModules(code, b, rings.Tag, stats) : b;
   }
 
   private static List<int> ModuleStarts(byte[] code)
@@ -272,7 +327,7 @@ internal static class PoleShaderPatcher
     return starts;
   }
 
-  private static byte[] RetagVulkanModules(byte[] orig, byte[] patched, double s, PatchStats stats)
+  private static byte[] RetagVulkanModules(byte[] orig, byte[] patched, string s, PatchStats stats)
   {
     var starts = ModuleStarts(orig);
     int n = starts.Count;
@@ -312,8 +367,9 @@ internal static class PoleShaderPatcher
 
   private const uint Imm1 = 0x4001, Imm4 = 0x4002;
 
-  internal static byte[] PatchDxbc(byte[] code, double s, PatchStats stats)
+  internal static byte[] PatchDxbc(byte[] code, PoleRings rings, PatchStats stats)
   {
+    double s = rings.Scale;
     int a = -1;
     for (int i = 0; i + 4 <= code.Length; i++)
       if (code[i] == (byte)'D' && code[i + 1] == (byte)'X' && code[i + 2] == (byte)'B' && code[i + 3] == (byte)'C') { a = i; break; }
@@ -323,7 +379,7 @@ internal static class PoleShaderPatcher
     if (a + total > code.Length || chunks > 64 || a + 32 + 4 * chunks > code.Length) throw new PoleShaderPatchException("a DXBC container header is not what this knows");
     var map = new Dictionary<uint, uint>
     {
-      [Bits(12000f)] = Bits((float)(12000 * s)), [Bits(11987.5f)] = Bits((float)(11987.5 * s)),
+      [Bits(12000f)] = Bits((float)rings.DeepRadius), [Bits(11987.5f)] = Bits((float)rings.AshRadius),
       [Bits(4000f)] = Bits((float)(4000 * s)), [Bits(-4000f)] = Bits((float)(-4000 * s)),
       [Bits(4000.5f)] = Bits((float)(4000 * s + 0.5)), [Bits(-4000.5f)] = Bits((float)(-(4000 * s + 0.5))),
       [Bits(3999.5f)] = Bits((float)(4000 * s - 0.5)),

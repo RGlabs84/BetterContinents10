@@ -1,4 +1,4 @@
-// Added by Wubarrk on 2026-11-24 for the pole shader swap (0.11.0, stage 1: loads what tools/shader-swap made).
+// Added by Wubarrk on 2026-11-24 for the pole shader swap (0.11.0, stage 1: loads what tools/shader-swap made), and modified on 2026-12-06 for worlds laid out to their own size (0.11.2).
 // SPDX-License-Identifier: MIT
 
 using System;
@@ -22,6 +22,10 @@ namespace BetterContinents;
 //
 // File names: <game bundle id>_pole<S> (for S = 2: eb7a4308_pole2). The shaders in them keep the original's name (0.11.1; 0.11.0 named them "<original name> (pole x<S>)", and the mods
 // that recognise the game's materials by their shader's name stopped seeing them). So a copy is told from the game's own by its identity (CopyIds), never by its name.
+// 0.11.2: the same copies serve a world that Better Continents lays out to its own World Size (PoleFixes.ShaderScale: World Size / 10000, the scale of its layout's rings). There
+// the pole fixes are not on, the copy of Custom/Water is never used (such a world's sea is Better Continents' own), and loading or unloading the copies makes no patch again.
+// 0.11.2 also: on a world whose Deep North or Ashlands come from its maps (PoleFixes.ShaderRegions) THREE sets of copies are loaded, with the rings taken out (PoleRings.Neither,
+// given to every material as above) or everywhere (DeepEverywhere, AshEverywhere, given by PoleShaderRegions to what stands in the world's own Deep North and Ashlands).
 // Safety: a bundle that does not load, a shader that is not supported on this graphics device, one whose original is not in the game, or an exception: the game's own shaders stay,
 // and the log says why once.
 internal static class PoleShaderSwap
@@ -50,7 +54,18 @@ internal static class PoleShaderSwap
   }
   private static readonly Dictionary<Material, Entry> Swapped = [];
   private static float loadedFor;
+  // Region mode (0.11.2): the copies whose Deep North ring, and whose Ashlands ring, is everywhere, by the original's name. ByOriginal then holds the copies with no ring.
+  private static readonly Dictionary<string, Patched> DeepCopies = [], AshCopies = [];
+  // What the copies now loaded (or last tried) were for: "regions", or "scale <S>"; "" when none.
+  private static string loadedKey = "";
+  internal const string TerrainShaderName = "Custom/Heightmap";
+  private static readonly PoleRings[] RegionSets = [PoleRings.Neither, PoleRings.DeepEverywhere, PoleRings.AshEverywhere];
+  // Whether the copies now loaded were loaded for a world the pole fixes cover (Expand World Size's stretch): only there does BC's sea depend on them (CoversWater).
+  private static bool loadedForFixes;
   private static bool failed;
+  // An exception came out of the swap's work (not a guard's refusal): nothing is tried again until the swap is no longer wanted (the world left, the switch off).
+  // Up to 0.11.1 the swap loaded the copies again on the next frame, and threw again.
+  private static bool gaveUp;
   private static float nextSweep, loadedAt;
   private static readonly HashSet<string> Missed = [];
   private static readonly Dictionary<string, (int Yes, int No)> ReadBack = [];
@@ -61,7 +76,7 @@ internal static class PoleShaderSwap
   private static bool saidNoGraphics;
   /// <summary>Offline tests: whether the swap is wanted, in place of the switch and the pole fixes.</summary>
   internal static Func<bool>? WantedOverride;
-  internal static void ResetForTest() { saidNoGraphics = false; state = "off"; }
+  internal static void ResetForTest() { saidNoGraphics = false; gaveUp = false; state = "off"; }
 
   public static void RegisterCommand()
   {
@@ -76,6 +91,11 @@ internal static class PoleShaderSwap
   {
     var words = text.Split([' '], StringSplitOptions.RemoveEmptyEntries);
     output($"[poleshader] switch {(Enabled is { Value: true } ? "on" : "off")}, pole fixes {(PoleFixes.Active ? "active, stretch " + PoleFixes.Stretch.ToString("0.###", CultureInfo.InvariantCulture) : "not active")}, state: {state}; {Swapped.Count} material(s) held.");
+    output($"[poleshader] ring scale wanted: {PoleFixes.ShaderScale.ToString("0.####", CultureInfo.InvariantCulture)} ({(PoleFixes.Active ? "Expand World Size's stretch" : PoleFixes.ShaderScaleIsLayout ? "this world's own layout: World Size / 10000" : "the game's own rings: no copies")}).");
+    if (DeepCopies.Count + AshCopies.Count > 0)
+      output($"[poleshader] regions: {DeepCopies.Count} shader(s) with the Deep North's look and {AshCopies.Count} with the Ashlands'; {PoleShaderRegions.State}.");
+    else if (PoleFixes.ShaderRegions)
+      output("[poleshader] regions: wanted for this world (its Deep North or Ashlands come from its maps); the copies are not loaded.");
     foreach (var pair in ByOriginal)
       output($"[poleshader] {pair.Key}: copy instance {pair.Value.Copy.GetInstanceID()} (named \"{pair.Value.Copy.name}\", like the game's, for a stretch of {loadedFor.ToString("0.###", CultureInfo.InvariantCulture)}); swapped {Swapped.Values.Count(e => e.Name == pair.Key)}; read back {(ReadBack.TryGetValue(pair.Key, out var rb) ? $"yes {rb.Yes} / no {rb.No}" : "none yet")}.");
     if (words.Length == 0 || !words[0].Equals("near", StringComparison.OrdinalIgnoreCase))
@@ -111,7 +131,30 @@ internal static class PoleShaderSwap
   }
 
   // The patched Custom/Water is left out unless asked for: the lab's first run drew a red sea where the game's own water (with Expand World Size's colour fix) is not red.
-  private static bool WaterWanted => Environment.GetEnvironmentVariable("BC_POLE_SHADER_WATER") == "1";
+  // Never on a world laid out to its own size (0.11.2): its sea is Better Continents' own, which draws that world's rings already.
+  private static bool WaterWanted => !PoleFixes.ShaderScaleIsLayout && !PoleFixes.ShaderRegions && Environment.GetEnvironmentVariable("BC_POLE_SHADER_WATER") == "1";
+
+  // ---- what PoleShaderRegions asks (region mode) ---------------------------------------------------------------------------
+
+  /// <summary>The game's name of a shader the swap covers (the game's own or any copy of it), or null.</summary>
+  internal static string? TargetName(Shader? shader)
+  {
+    if (shader == null)
+      return null;
+    var name = shader.name;
+    return ByOriginal.ContainsKey(name) ? name : null;
+  }
+
+  /// <summary>The copy of a shader for a region's look, or null when there is none.</summary>
+  internal static Shader? Variant(string name, PoleShaderRegions.Look look) =>
+    (look == PoleShaderRegions.Look.Deep ? DeepCopies : look == PoleShaderRegions.Look.Ash ? AshCopies : null) is { } set && set.TryGetValue(name, out var patched) ? patched.Copy : null;
+
+  /// <summary>The copy with no ring (what every material of the game draws with in region mode).</summary>
+  internal static Shader? Plain(string name) => ByOriginal.TryGetValue(name, out var patched) ? patched.Copy : null;
+
+  /// <summary>Whether a shader is one of the two regions' copies.</summary>
+  internal static bool IsRegionCopy(Shader shader) =>
+    (DeepCopies.TryGetValue(shader.name, out var deep) && deep.Copy == shader) || (AshCopies.TryGetValue(shader.name, out var ash) && ash.Copy == shader);
 
   /// <summary>Whether the patched Custom/Water is in use (BC's own sea then has nothing left to draw for the rings).</summary>
   internal static bool CoversWater => ByOriginal.ContainsKey(SeaDraw.GameShaderName);
@@ -129,7 +172,8 @@ internal static class PoleShaderSwap
   {
     try
     {
-      bool want = WantedOverride != null ? WantedOverride() : Enabled is { Value: true } && PoleFixes.Active;
+      // Wanted: the switch, and a world whose rings are not the game's (the pole fixes' stretch, or since 0.11.2 the scale of a world laid out to its own size).
+      bool want = WantedOverride != null ? WantedOverride() : Enabled is { Value: true } && (PoleFixes.ShaderScale != 1f || PoleFixes.ShaderRegions);
       // No screen (a dedicated server, -batchmode -nographics): nothing is drawn, so nothing is patched, cached or loaded. Checked before any file is read.
       if (want && PoleFixes.Headless)
       {
@@ -146,7 +190,9 @@ internal static class PoleShaderSwap
     catch (Exception e)
     {
       failed = true;
-      BetterContinents.LogError($"Pole shader swap: failed ({e.GetType().Name}: {e.Message}); the game's own shaders stay.");
+      gaveUp = true;
+      state = $"failed ({e.GetType().Name}); not tried again in this world";
+      BetterContinents.LogError($"Pole shader swap: failed ({e.GetType().Name}: {e.Message}); the game's own shaders stay, and the swap is not tried again until the world is left or the switch is turned off and on.\n{e.StackTrace}");
       try { Leave(); } catch (Exception) { }
     }
   }
@@ -159,22 +205,43 @@ internal static class PoleShaderSwap
     {
       if (Swapped.Count > 0 || ByOriginal.Count > 0)
         Leave();
-      state = Enabled is { Value: true } ? "waiting for a stretched world" : "off";
+      state = Enabled is { Value: true } ? "waiting for a stretched world, one laid out to its own size, or one whose Deep North or Ashlands are painted" : "off";
+      gaveUp = false;
       return;
     }
-    if (failed && loadedFor == PoleFixes.Stretch)
+    if (gaveUp)
       return;
-    if (ByOriginal.Count == 0 || loadedFor != PoleFixes.Stretch)
+    // One read: the mode and the scale are set on this thread, but the same answer must name the files and the load. By region, the rings are taken out and no scale is used.
+    bool regions = PoleFixes.ShaderRegions;
+    float scale = regions ? 1f : PoleFixes.ShaderScale;
+    string key = regions ? "regions" : "scale " + scale.ToString("R", CultureInfo.InvariantCulture);
+    if (failed && loadedKey == key)
+      return;
+    if (ByOriginal.Count == 0 || loadedKey != key)
     {
       Leave();
-      var files = FilesFor(PoleFixes.Stretch);
-      if (files == null)
-        return;   // the one-time patch is still running (or has not started): the game's own shaders draw meanwhile
-      Load(PoleFixes.Stretch, files);
+      loadedKey = key;
+      if (regions)
+      {
+        var sets = FilesForRegions();
+        if (sets == null)
+          return;
+        LoadRegions(sets);
+      }
+      else
+      {
+        var files = FilesFor(scale);
+        if (files == null)
+          return;   // the one-time patch is still running (or has not started): the game's own shaders draw meanwhile
+        Load(scale, files);
+      }
       if (ByOriginal.Count == 0)
         return;
-      // BC's own sea has nothing to draw for the rings once the patched Water is in use.
-      BetterContinents.DynamicPatch();
+      // BC's own sea has nothing to draw for the rings once the patched Water is in use: a plain stretched world's sea is asked again. A world laid out to its own size has
+      // no patch that depends on the copies.
+      loadedForFixes = PoleFixes.Active;
+      if (loadedForFixes)
+        BetterContinents.DynamicPatch();
     }
     float now = Time.unscaledTime;
     if (now >= nextSweep)
@@ -182,6 +249,99 @@ internal static class PoleShaderSwap
       nextSweep = now + 3f;
       Sweep();
     }
+    if (DeepCopies.Count + AshCopies.Count > 0)
+    {
+      // The regions are an extra on top of the swap: if giving them fails, they are taken back and left alone, and the copies without rings stay on every material.
+      try
+      {
+        PoleShaderRegions.Tick(now);
+      }
+      catch (Exception e)
+      {
+        BetterContinents.LogError($"Pole shader regions: failed ({e.GetType().Name}: {e.Message}); the regions' looks are taken back and not tried again in this world; the shaders without rings stay.\n{e.StackTrace}");
+        try { PoleShaderRegions.Leave(); } catch (Exception) { }
+        DeepCopies.Clear();
+        AshCopies.Clear();
+        state += "; the regions failed and are off";
+      }
+    }
+  }
+
+  // Region mode: the three sets' files, in RegionSets' order; null while the one-time patch runs.
+  private static string[][]? FilesForRegions()
+  {
+    var env = Environment.GetEnvironmentVariable("BC_POLE_SHADER_DIR");
+    if (!string.IsNullOrEmpty(env))
+    {
+      var folder = env!;
+      return RegionSets.Select(set => Directory.Exists(folder)
+        ? Directory.GetFiles(folder).Where(f => Path.GetFileName(f).EndsWith(PoleShaderCache.Tag(set), StringComparison.Ordinal)).OrderBy(f => f).ToArray()
+        : []).ToArray();
+    }
+    string cacheKey = PoleShaderCache.Key(RegionSets);
+    switch (PoleShaderCache.StateFor(cacheKey))
+    {
+      case PoleShaderCache.Phase.Idle:
+        state = "patching the game's shaders for the three looks (one time, in the background)";
+        PoleShaderCache.Begin(RegionSets, Path.Combine(Application.streamingAssetsPath, "SoftRef", "Bundles"), Path.Combine(Paths.CachePath, "BetterContinents", "poleshaders"), false, ModInfo.Version);
+        PoleShaderCache.Drain(BetterContinents.Log);
+        return null;
+      case PoleShaderCache.Phase.Running:
+        PoleShaderCache.Drain(BetterContinents.Log);
+        return null;
+      case PoleShaderCache.Phase.Done:
+        PoleShaderCache.Drain(BetterContinents.Log);
+        return RegionSets.Select(set => PoleShaderCache.ReadyFiles(set).OrderBy(f => f).ToArray()).ToArray();
+      default:
+        PoleShaderCache.Drain(BetterContinents.Log);
+        failed = true;
+        state = "the one-time patch failed: " + PoleShaderCache.FailureText;
+        return [[], [], []];
+    }
+  }
+
+  // Region mode: the copies with no ring for every material (ByOriginal, as a plain swap's), then the two regions' copies. Without the first there is no swap; without one of the
+  // others that region keeps the plain look, and the log says so.
+  private static void LoadRegions(string[][] sets)
+  {
+    loadedFor = 1f;
+    loadedAt = Time.unscaledTime;
+    failed = false;
+    Missed.Clear();
+    ReadBack.Clear();
+    IdsSaid.Clear();
+    if (sets[0].Length == 0)
+    {
+      failed = true;
+      state = "no shaders for the regions";
+      BetterContinents.Log("Pole shader swap: no patched shader without rings; the game's own shaders stay.");
+      return;
+    }
+    LoadSet(sets[0], ByOriginal, "the look without rings", null);
+    if (ByOriginal.Count == 0)
+    {
+      failed = true;
+      state = "no usable shader in the poleshaders folder";
+      BetterContinents.LogWarning("Pole shader swap: nothing usable was loaded; the game's own shaders stay.");
+      return;
+    }
+    LoadSet(sets[1], DeepCopies, "the Deep North's look", null);
+    LoadSet(sets[2], AshCopies, "the Ashlands' look", null);
+    // The ground never takes a region's copy (PoleShaderRegions: it could only be given by the 64 m zone, which draws squares along a border): the terrain shader's copies of
+    // the two looks are loaded with their bundles and not used.
+    DeepCopies.Remove(TerrainShaderName);
+    AshCopies.Remove(TerrainShaderName);
+    foreach (var name in ByOriginal.Keys)
+    {
+      if (name == TerrainShaderName)
+        continue;
+      if (!DeepCopies.ContainsKey(name))
+        BetterContinents.LogWarning($"Pole shader swap: no copy of {name} with the Deep North's look: what draws with it keeps the plain look in the Deep North.");
+      if (!AshCopies.ContainsKey(name))
+        BetterContinents.LogWarning($"Pole shader swap: no copy of {name} with the Ashlands' look: what draws with it keeps the plain look in the Ashlands.");
+    }
+    state = $"by region: {ByOriginal.Count} shader(s) without rings, {DeepCopies.Count} with the Deep North's look, {AshCopies.Count} with the Ashlands'";
+    BetterContinents.Log($"Pole shader swap: on by region ({string.Join(", ", ByOriginal.Keys)}): the rings are taken out, and the Deep North's and the Ashlands' looks are given where this world has them.");
   }
 
   // Where the copies come from. BC_POLE_SHADER_DIR names a folder of ready-made ones (the Python tool's, for the lab); otherwise they are made from THIS machine's own game files, once, on a
@@ -195,11 +355,13 @@ internal static class PoleShaderSwap
       var tag = Tag(s);
       return Directory.Exists(folder) ? Directory.GetFiles(folder).Where(f => Path.GetFileName(f).EndsWith(tag, StringComparison.Ordinal)).OrderBy(f => f).ToArray() : [];
     }
-    switch (PoleShaderCache.StateFor(s))
+    // The patcher works in doubles and writes text literals of a fixed width (GLCore): 2.4 as a float is 2.4000000953..., which gives 28800.00114 where 28800.0 is meant.
+    double exact = Exact(s);
+    switch (PoleShaderCache.StateFor(exact))
     {
       case PoleShaderCache.Phase.Idle:
         state = "patching the game's shaders (one time, in the background)";
-        PoleShaderCache.Begin(s, Path.Combine(Application.streamingAssetsPath, "SoftRef", "Bundles"), Path.Combine(Paths.CachePath, "BetterContinents", "poleshaders"), WaterWanted, ModInfo.Version);
+        PoleShaderCache.Begin(exact, Path.Combine(Application.streamingAssetsPath, "SoftRef", "Bundles"), Path.Combine(Paths.CachePath, "BetterContinents", "poleshaders"), WaterWanted, ModInfo.Version);
         PoleShaderCache.Drain(BetterContinents.Log);
         return null;
       case PoleShaderCache.Phase.Running:
@@ -216,6 +378,9 @@ internal static class PoleShaderSwap
         return [];
     }
   }
+
+  /// <summary>A scale as the number that was meant: the float rounded to four decimals, as a double (2 stays 2; 2.4f becomes 2.4).</summary>
+  internal static double Exact(float s) => Math.Round((double)s, 4);
 
   private static void Load(float s, string[] files)
   {
@@ -234,7 +399,21 @@ internal static class PoleShaderSwap
     }
     var stretch = s.ToString("0.###", CultureInfo.InvariantCulture);
     // A lab folder (BC_POLE_SHADER_DIR) made by 0.11.0's tool still holds copies renamed "<name> (pole xS)": they are used under the game's name and said.
-    var oldSuffix = $" (pole x{stretch})";
+    LoadSet(files, ByOriginal, "a stretch of " + stretch, $" (pole x{stretch})");
+    if (ByOriginal.Count == 0)
+    {
+      failed = true;
+      state = "no usable shader in the poleshaders folder";
+      BetterContinents.LogWarning("Pole shader swap: nothing usable was loaded; the game's own shaders stay.");
+      return;
+    }
+    state = $"{ByOriginal.Count} shader(s) for a stretch of {s:0.###}";
+    BetterContinents.Log($"Pole shader swap: on for a stretch of {s:0.###}: {string.Join(", ", ByOriginal.Keys)}.");
+  }
+
+  // Loads the bundles of one set of copies and files each usable shader under the game's name of its original.
+  private static void LoadSet(string[] files, Dictionary<string, Patched> into, string what, string? oldSuffix)
+  {
     var targets = new HashSet<string>(PoleShaderCache.Targets.SelectMany(t => t.Shaders));
     foreach (var file in files)
     {
@@ -251,7 +430,7 @@ internal static class PoleShaderSwap
           continue;
         CopyIds.Add(copy.GetInstanceID());   // a copy, whatever happens to it below: never taken for one of the game's own
         var name = copy.name;
-        if (name.EndsWith(oldSuffix, StringComparison.Ordinal))
+        if (oldSuffix != null && name.EndsWith(oldSuffix, StringComparison.Ordinal))
         {
           name = name.Substring(0, name.Length - oldSuffix.Length);
           BetterContinents.LogWarning($"Pole shader swap: {Path.GetFileName(file)} holds a copy named \"{copy.name}\" (made by an older tool): mods that recognise the game's {name} by its name do not see it. Make the folder again.");
@@ -265,22 +444,13 @@ internal static class PoleShaderSwap
         }
         if (!copy.isSupported)
         {
-          BetterContinents.LogWarning($"Pole shader swap: the copy of {name} for a stretch of {stretch} is not supported on this graphics device; skipped.");
+          BetterContinents.LogWarning($"Pole shader swap: the copy of {name} for {what} is not supported on this graphics device; skipped.");
           continue;
         }
-        ByOriginal[name] = new Patched(copy, name);
-        BetterContinents.Log($"Pole shader swap: the copy of {name} for a stretch of {stretch} (instance {copy.GetInstanceID()}, named \"{copy.name}\") loaded from {Path.GetFileName(file)}.");
+        into[name] = new Patched(copy, name);
+        BetterContinents.Log($"Pole shader swap: the copy of {name} for {what} (instance {copy.GetInstanceID()}, named \"{copy.name}\") loaded from {Path.GetFileName(file)}.");
       }
     }
-    if (ByOriginal.Count == 0)
-    {
-      failed = true;
-      state = "no usable shader in the poleshaders folder";
-      BetterContinents.LogWarning("Pole shader swap: nothing usable was loaded; the game's own shaders stay.");
-      return;
-    }
-    state = $"{ByOriginal.Count} shader(s) for a stretch of {s:0.###}";
-    BetterContinents.Log($"Pole shader swap: on for a stretch of {s:0.###}: {string.Join(", ", ByOriginal.Keys)}.");
   }
 
   // Every material of the game that draws with one of the originals draws with the copy. Each swap is logged once: material name, instance id, the original shader, and whether a
@@ -370,8 +540,12 @@ internal static class PoleShaderSwap
     {
       Seen.Clear();
       loadedFor = 0f;
+      loadedKey = "";
       return;
     }
+    // Region mode: the renderers that were given a region's clone get their own materials back first, and the clones go; the ground's materials are given back below with
+    // every other material that holds a copy.
+    PoleShaderRegions.Leave();
     int back = 0, destroyed = 0, total = Swapped.Count;
     // The game's own shader for each name: the one most swapped materials had (a mod's bundle may carry a stand-in of the same name).
     var originals = Swapped.Values.Where(e => e.Original != null).GroupBy(e => e.Name)
@@ -419,15 +593,20 @@ internal static class PoleShaderSwap
     bool had = ByOriginal.Count > 0;
     Swapped.Clear();
     ByOriginal.Clear();
+    DeepCopies.Clear();
+    AshCopies.Clear();
     Seen.Clear();
     foreach (var bundle in Bundles)
       if (bundle != null)
         bundle.Unload(false);
     Bundles.Clear();
     loadedFor = 0f;
+    loadedKey = "";
+    bool forFixes = loadedForFixes;
+    loadedForFixes = false;
     if (had || others > 0 || stuck > 0)
       BetterContinents.Log($"Pole shader swap: off; restored {back} of {total} swapped material(s) ({destroyed} destroyed by the game meanwhile) and {others} other material(s) that held a copy; {stuck} keep a copy (the game's shader is not loaded).");
-    if (had)
+    if (had && forFixes)
       BetterContinents.DynamicPatch();
   }
 

@@ -140,7 +140,7 @@ internal static class Generation
   public static Assembly LoadExpandWorldData(string path)
   {
     var noise = typeof(PerlinStub).GetMethod(nameof(PerlinStub.Noise))!;
-    string[] dirs = [AppContext.BaseDirectory, "/home/rohan/WubarrkCODING/libs-Tools/1.0/client", "/home/rohan/WubarrkCODING/libs-Tools", Path.GetDirectoryName(path)!];
+    string[] dirs = [AppContext.BaseDirectory, LibsPath.Root + "/1.0/client", LibsPath.Root + "", Path.GetDirectoryName(path)!];
     return LoadRewritten(path, dirs, (module, method, il) =>
     {
       if (il.Operand is not MethodReference call || call.Name != "PerlinNoise" || call.DeclaringType.FullName != "UnityEngine.Mathf")

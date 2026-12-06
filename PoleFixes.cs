@@ -1,4 +1,4 @@
-// Added by Wubarrk on 2026-11-24 for the pole fixes on plain Expand World Size worlds (0.11.0).
+// Added by Wubarrk on 2026-11-24 for the pole fixes on plain Expand World Size worlds (0.11.0), and modified on 2026-12-06 for the shader rings of a world laid out to its own size (0.11.2).
 // SPDX-License-Identifier: MIT
 
 using System;
@@ -47,6 +47,78 @@ internal static class PoleFixes
   internal static bool Active => active;
   internal static float Stretch => stretch;
 
+  // ---- the scale of the shaders' rings (0.11.2) ----------------------------------------------------------------------------
+  //
+  // The shader copies (PoleShaderSwap) are made for one number: how many times the game's the world's Ashlands and Deep North rings are. Two kinds of world have rings that are not
+  // the game's:
+  //   a plain world that Expand World Size stretches (the fixes of this file): the stretch;
+  //   a world that Better Continents lays out to its own World Size (BetterContinents.LayoutGeometry: made since 0.10, World Size other than 10000, Expand World Size not
+  //   installed): World Size / 10000, the number WorldSizeHelper's layout patches scale the game's rings by (IsAshlands, IsDeepnorth: 12000 and 4000 times it).
+  // The second is NOT the pole fixes. Such a world's weather, snow paint and sea already follow its own rules (its layout, or its biome, heat and cold maps), so Active stays false
+  // there and none of the fixes' patches is made for it. Only what the game's shaders draw from their compiled circle (the snow on trees, rocks, pieces and ground, the Ashlands'
+  // wear) was left at 12,000 m from (0, -4,000) in real metres, which on a world of 24,000 m is most of the land. The copies move that circle to the layout's.
+  // A ring stays a ring: where a biome map paints the Deep North somewhere else, the shaders do not follow the map.
+  private static volatile float layoutScale = 1f;
+
+  /// <summary>How many times the game's the rings of the shader copies are wanted now: the stretch while the fixes are on, else the layout's scale; 1 = the game's own (no copies).</summary>
+  internal static float ShaderScale => active ? stretch : layoutScale;
+
+  /// <summary>Whether that scale is the one of a world Better Continents lays out to its own size (not Expand World Size's stretch).</summary>
+  internal static bool ShaderScaleIsLayout => !active && layoutScale != 1f;
+
+  /// <summary>World Size / 10000 of a loaded world that Better Continents lays out to its own size, rounded to four decimals; 1 for any other world (pure, for the tests).</summary>
+  internal static float LayoutScale(BetterContinentsSettings settings)
+  {
+    if (!InWorld || !settings.ShapesWorld)
+      return 1f;
+    float radius = LayoutGeometry(settings).WorldRadius;
+    if (!(radius > 0f) || float.IsInfinity(radius) || radius == WorldGeometry.Vanilla.WorldRadius)
+      return 1f;
+    return (float)Math.Round(radius / 10000.0, 4);
+  }
+
+  // ---- the looks by region (0.11.2) -------------------------------------------------------------------------------------------
+  //
+  // A ring stays a ring, and a Better Continents world's Deep North and Ashlands are usually not rings: a biome map paints them, or a cold map and a heat map do. For such a
+  // world the shader swap does not move the rings at all: it takes them out (three copies of each shader: the Deep North's look everywhere, the Ashlands' everywhere, neither) and
+  // gives each object the copy of the place it stands in, asked of the world's own WorldGenerator.IsDeepnorth and IsAshlands (PoleShaderRegions); the ground keeps the copy without rings.
+  // Set by SettingsSchema ("Pole Shader Regions"); null in the offline tests unless they bind it.
+  internal static BepInEx.Configuration.ConfigEntry<bool>? RegionsEnabled;
+  private static volatile bool regions;
+
+  /// <summary>Whether the shader copies are wanted by region now (then the scale above is not used).</summary>
+  internal static bool ShaderRegions => !active && regions;
+
+  /// <summary>Whether a loaded world's Deep North or Ashlands come from its maps, so that the shaders' looks are wanted by region (pure, for the tests): the switch, a world that
+  /// Better Continents shapes, and a biome map, or a cold map or a heat map with a scale above 0.</summary>
+  internal static bool RegionsWanted(BetterContinentsSettings settings) =>
+    InWorld && RegionsEnabled is not { Value: false } && settings.ShapesWorld
+    && (settings.HasBiomeMap || (settings.HasColdMap && settings.ColdMapScale > 0f) || (settings.HasHeatMap && settings.HeatMapScale > 0f));
+
+  internal static bool SetRegions(bool on)
+  {
+    if (on == regions)
+      return false;
+    regions = on;
+    if (!active)
+      BetterContinents.Log(on
+        ? "Pole shader regions: this world's Deep North or Ashlands come from its maps. The game's shaders draw the snow look and the Ashlands' look at their own two circles unless 'Pole Shader Swap (experimental)' is on, which then gives them object by object where this world's Deep North and Ashlands are (the ground keeps its biome's own look)."
+        : "Pole shader regions: off for this world.");
+    return true;
+  }
+
+  internal static bool SetLayoutScale(float scale)
+  {
+    if (scale == layoutScale)
+      return false;
+    layoutScale = scale;
+    if (!active)
+      BetterContinents.Log(scale != 1f
+        ? $"Pole shader scale: this world is laid out to its own World Size, so its Ashlands and Deep North rings are {scale:0.####} times the game's. The game's shaders draw the Deep North's snow look at their own circle (12,000 m from 4,000 m south of the centre) unless 'Pole Shader Swap (experimental)' is on, which moves it to this world's."
+        : "Pole shader scale: back to the game's own rings.");
+    return true;
+  }
+
   /// <summary>Whether BC's own sea is wanted for the shader's circles: the fixes are on and this machine draws (a dedicated server draws nothing, and builds no field for it).</summary>
   internal static bool SeaWanted => active && !Headless && !PoleShaderSwap.CoversWater;
 
@@ -65,7 +137,11 @@ internal static class PoleFixes
   internal static bool Refresh(BetterContinentsSettings settings)
   {
     var on = Desired(settings, out var s);
-    return Set(on, s);
+    bool changed = Set(on, s);
+    // 0.11.2: the scale of a world laid out to its own size, for the shader copies alone (no patch depends on it, so it is not part of "changed").
+    SetLayoutScale(LayoutScale(settings));
+    SetRegions(RegionsWanted(settings));
+    return changed;
   }
 
   /// <summary>Whether the fixes should be on now, and the stretch, from Expand World Size's configuration as it stands (a client gets the server's values after DynamicPatch has run
@@ -97,7 +173,7 @@ internal static class PoleFixes
   /// from the server arrive after the connection starts), the patches are made again.</summary>
   internal static void Tick()
   {
-    if (!InWorld && !active)
+    if (!InWorld && !active && layoutScale == 1f && !regions)
       return;
     float now = Time.unscaledTime;
     if (now < nextCheck)
@@ -105,6 +181,12 @@ internal static class PoleFixes
     nextCheck = now + 0.5f;
     if (NeedsRepatch(BetterContinents.Settings))
       BetterContinents.DynamicPatch();
+    else
+      // The layout's scale follows the world's settings as they are now (a client's arrive after the session starts; the menu has none). No patch is made for it.
+    {
+      SetLayoutScale(LayoutScale(BetterContinents.Settings));
+      SetRegions(RegionsWanted(BetterContinents.Settings));
+    }
   }
 
   internal static bool Set(bool on, float s)

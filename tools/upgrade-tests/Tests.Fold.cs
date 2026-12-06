@@ -477,6 +477,155 @@ internal static partial class Program
       C(SeaPatches.Candidate(plain) && !SeaPatches.FeltCandidate(plain), "a plain stretched world: the sea field is wanted for the shader's circles, but it does not decide the felt waves (the fade asked at real / stretch does, everywhere)");
       PoleFixes.Set(false, 1f);
       C(!SeaPatches.Candidate(plain) && !SeaPatches.FeltCandidate(plain), "fixes off: neither");
+
+      Section("0.11.2: the shader rings' scale on a world Better Continents lays out to its own size (Blood Fury: World Size 24000)");
+      var savedEws = EWS.Installed;
+      var savedEwsSize = BC.ExpandWorldSizeGeometry;
+      try
+      {
+        EWS.Installed = false;
+        BC.ExpandWorldSizeGeometry = null;
+        PoleFixes.StretchSource = () => 1f;
+        PoleFixes.InWorld = true;
+        PoleFixes.Set(false, 1f);
+        PoleFixes.SetLayoutScale(1f);
+        BC.BetterContinentsSettings World(float size, int version = BC.BetterContinentsSettings.MaxVersion, bool gameTerrain = false) =>
+          new() { EnabledForThisWorld = true, Version = version, WorldSize = size, EdgeSize = 500f, GameTerrain = gameTerrain };
+        var fury = World(24000f);
+        C(PoleFixes.LayoutScale(fury) == 2.4f, $"World Size 24000 on a world made since 0.10: the layout's scale is 2.4 ({PoleFixes.LayoutScale(fury)})");
+        C(PoleFixes.LayoutScale(World(10000f)) == 1f, "World Size 10000: 1 (the game's own rings, no copies)");
+        C(PoleFixes.LayoutScale(World(24000f, BC.BetterContinentsSettings.UnifiedVersion - 1)) == 1f, "a world made before 0.10 keeps the game's layout whatever its World Size: 1");
+        C(PoleFixes.LayoutScale(World(24000f, gameTerrain: true)) == 1f, "a world that keeps the game's own terrain: 1");
+        C(PoleFixes.LayoutScale(plain) == 1f, "a world that does not use Better Continents: 1");
+        C(PoleFixes.LayoutScale(World(float.NaN)) == 1f && PoleFixes.LayoutScale(World(-600f)) == 1f, "a World Size that makes no world (not a number, negative): 1");
+        C(PoleFixes.LayoutScale(World(16350f)) == 1.635f && PoleFixes.LayoutScale(World(5000f)) == 0.5f, "other sizes: 16350 -> 1.635, 5000 -> 0.5 (a smaller world's rings shrink too)");
+        EWS.Installed = true;
+        C(PoleFixes.LayoutScale(fury) == 1f, "Expand World Size installed: it lays out the world itself, so Better Continents' layout scale is 1");
+        EWS.Installed = false;
+        PoleFixes.InWorld = false;
+        C(PoleFixes.LayoutScale(fury) == 1f, "in the menu: 1");
+        PoleFixes.InWorld = true;
+
+        C(!PoleFixes.NeedsRepatch(fury), "such a world asks for no patch of the pole fixes");
+        bool changed = PoleFixes.Refresh(fury);
+        C(!changed && !PoleFixes.Active && PoleFixes.Stretch == 1f && PoleFixes.ShaderScale == 2.4f && PoleFixes.ShaderScaleIsLayout,
+          "Refresh: the pole fixes stay OFF (no patch changes), the shader scale is 2.4 and is the layout's");
+        C(!PoleFixes.Wanted(fury) && !PoleFixes.SeaWanted, "none of the fixes' patches is wanted, and the sea is not the pole fixes' (it stays Better Continents' own)");
+        C(BC.DeepNorthWeather.IsDeepnorth(0f, 0f, 9000f) == WorldGenerator.IsDeepnorth(0f, BC.DeepNorthWeather.UseZ ? 9000f : 0f) && PoleFixes.IsDeepnorthAt(0f, 9000f) == WorldGenerator.IsDeepnorth(0f, 9000f),
+          "EnvMan's weather and the snow paint keep asking the world's own IsDeepnorth (not the stretched-world arithmetic)");
+        C(SeaPatches.Candidate(fury) && SeaPatches.FeltCandidate(fury), "its sea stays a candidate that decides the felt waves too, as before 0.11.2");
+        C(PoleShaderSwap.Exact(PoleFixes.ShaderScale) == 2.4 && PoleShaderSwap.Exact(2f) == 2.0 && PoleShaderSwap.Exact(1.635f) == 1.635,
+          "the patcher is given the number that was meant: 2.4f -> 2.4, 2 -> 2, 1.635f -> 1.635");
+        // The numbers the copies get at 2.4, and that each still fits the OpenGL literal's width.
+        double e = PoleShaderSwap.Exact(PoleFixes.ShaderScale);
+        C(PoleShaderPatcher.SameWidth("12000.0", 12000 * e) == "28800.0" && PoleShaderPatcher.SameWidth("11987.5", 11987.5 * e) == "28770.0" && PoleShaderPatcher.SameWidth("4000.0", 4000 * e) == "9600.0"
+          && PoleShaderPatcher.SameWidth("-4000.0", -4000 * e) == "-9600.0" && PoleShaderPatcher.SameWidth("4000.5", 4000 * e + 0.5) == "9600.5" && PoleShaderPatcher.SameWidth("3999.5", 4000 * e - 0.5) == "9599.5"
+          && PoleShaderPatcher.SameWidth("100.0", 100 * e) == "240.0",
+          "at 2.4 the rings are 28800 / 28770 round a centre 9600 away, wobble 240, and every OpenGL literal keeps its width");
+        bool threw = false;
+        try { PoleShaderPatcher.SameWidth("12000.0", 12000 * (double)2.4f); } catch (PoleShaderPatchException) { threw = true; }
+        C(threw, "the float 2.4 as it is (2.4000000953...) would NOT fit: 28800.00114 (why the scale is rounded first)");
+        var said = PoleCommands.ShaderRings(PoleFixes.ShaderScale, PoleFixes.Active, PoleFixes.ShaderScaleIsLayout, false, "off");
+        C(said.Contains("scale 2.4") && said.Contains("World Size / 10000") && said.Contains("28800") && said.Contains("z = 19200") && said.Contains("is OFF"), $"bc_poles says it: {said}");
+
+        // 0.11.2: the looks by region. A world without maps keeps the ring; one whose Deep North or Ashlands are painted gets the looks by region.
+        C(!PoleFixes.RegionsWanted(fury) && !PoleFixes.ShaderRegions, "a world laid out to its own size WITHOUT maps: no regions, the scaled ring is what the swap uses");
+        C(!PoleFixes.RegionsWanted(plain), "a world that does not use Better Continents: no regions");
+        C(PoleShaderRegions.LookOf(true, false) == PoleShaderRegions.Look.Deep && PoleShaderRegions.LookOf(false, true) == PoleShaderRegions.Look.Ash
+          && PoleShaderRegions.LookOf(false, false) == PoleShaderRegions.Look.None && PoleShaderRegions.LookOf(true, true) == PoleShaderRegions.Look.Deep,
+          "the look of a place: the Deep North's where the world says Deep North, the Ashlands' where it says Ashlands, neither elsewhere (the Deep North's wins where both are said)");
+        C(PoleShaderRegions.LookAt(0f, 0f) == PoleShaderRegions.LookOf(WorldGenerator.IsDeepnorth(0f, 0f), WorldGenerator.IsAshlands(0f, 0f))
+          && PoleShaderRegions.LookAt(0f, 9000f) == PoleShaderRegions.LookOf(WorldGenerator.IsDeepnorth(0f, 9000f), WorldGenerator.IsAshlands(0f, 9000f))
+          && PoleShaderRegions.LookAt(0f, -9000f) == PoleShaderRegions.LookOf(WorldGenerator.IsDeepnorth(0f, -9000f), WorldGenerator.IsAshlands(0f, -9000f)),
+          "the look is asked of the world's own WorldGenerator.IsDeepnorth and IsAshlands (which Better Continents points at the world's maps)");
+        C(PoleShaderSwap.TargetName(null) == null && PoleShaderSwap.Variant("Custom/Piece", PoleShaderRegions.Look.Deep) == null && PoleShaderSwap.Variant("Custom/Piece", PoleShaderRegions.Look.None) == null
+          && PoleShaderSwap.Plain("Custom/Piece") == null, "with no copies loaded nothing is a target and no look has a copy");
+        // The border of a look wanders and is soft (the owner: "the blockiness needs to be more natural"): on a made-up world whose Deep North is everything east of x = 0.
+        var savedLook = PoleShaderRegions.LookAt;
+        try
+        {
+          PoleShaderRegions.LookAt = (x, z) => x > 0f ? PoleShaderRegions.Look.Deep : PoleShaderRegions.Look.None;
+          PoleShaderRegions.ForgetCells();
+          int farIn = 0, farOut = 0, n = 0, changesAlongLine = 0, speckle = 0;
+          var shareAt = new SortedDictionary<int, int>();
+          PoleShaderRegions.Look? before = null;
+          for (int zi = 0; zi < 400; zi++)
+          {
+            float z = zi * 5f;
+            n++;
+            if (PoleShaderRegions.ObjectLook(120f, z) == PoleShaderRegions.Look.Deep) farIn++;
+            if (PoleShaderRegions.ObjectLook(-120f, z) == PoleShaderRegions.Look.None) farOut++;
+            foreach (int xi in new[] { -75, -40, -30, -20, -10, 0, 10, 20, 30, 40, 75 })
+              if (PoleShaderRegions.ObjectLook(xi, z) == PoleShaderRegions.Look.Deep)
+                shareAt[xi] = (shareAt.TryGetValue(xi, out int c) ? c : 0) + 1;
+            var onLine = PoleShaderRegions.ObjectLook(0f, z);
+            if (before != null && before != onLine) changesAlongLine++;
+            before = onLine;
+            // no speckle: two objects 1 m apart nearly always agree
+            if (PoleShaderRegions.ObjectLook(3f, z) != PoleShaderRegions.ObjectLook(4f, z)) speckle++;
+          }
+          int At(int x) => shareAt.TryGetValue(x, out int c) ? c : 0;
+          C(farIn == n && farOut == n, $"120 m inside a region every object has its look, 120 m outside none has ({farIn} and {farOut} of {n})");
+          C(At(-75) == 0 && At(75) == n, $"75 m from the painted line the look is decided: none at -75 m, all at +75 m ({At(-75)} and {At(75)} of {n})");
+          C(At(-30) <= At(-20) && At(-20) <= At(-10) && At(-10) <= At(0) && At(0) <= At(10) && At(10) <= At(20) && At(20) <= At(30) && At(-20) < At(20) && At(-20) > 0 && At(20) < n,
+            $"across the line the share of objects with the look rises gently, and the edge reaches 20 m to either side in places: {string.Join(", ", new[] { -75, -40, -30, -20, -10, 0, 10, 20, 30, 40, 75 }.Select(x => x + " m: " + At(x)))} of {n}");
+          C(At(0) > n * 3 / 10 && At(0) < n * 7 / 10, $"on the painted line itself the look is on in places and off in others ({At(0)} of {n}): the edge wanders either way");
+          C(changesAlongLine >= 6 && changesAlongLine <= 120, $"along 2 km of a dead straight painted line the look's edge crosses it {changesAlongLine} times: tongues and bays, not a ruler and not noise per object");
+          C(speckle < n / 10, $"neighbours agree: two objects 1 m apart differ at {speckle} of {n} places");
+          bool stable = true;
+          for (int i = 0; i < 200 && stable; i++) stable = PoleShaderRegions.ObjectLook(i * 0.37f - 30f, i * 7.1f) == PoleShaderRegions.ObjectLook(i * 0.37f - 30f, i * 7.1f);
+          PoleShaderRegions.ForgetCells();
+          var again = PoleShaderRegions.ObjectLook(7f, 123f);
+          PoleShaderRegions.ForgetCells();
+          C(stable && again == PoleShaderRegions.ObjectLook(7f, 123f), "the look of a place is a function of the place alone: asked again, or after the cells are forgotten, it is the same");
+        }
+        finally
+        {
+          PoleShaderRegions.LookAt = savedLook;
+          PoleShaderRegions.ForgetCells();
+        }
+
+        var regionLine = PoleCommands.ShaderRegions(false, "off");
+        C(regionLine.Contains("come from its maps") && regionLine.Contains("is OFF") && PoleCommands.ShaderRegions(true, "by region: 3").Contains("object by object")
+          && PoleCommands.ShaderLook(PoleShaderRegions.Look.Deep).Contains("Deep North") && PoleCommands.ShaderLook(PoleShaderRegions.Look.Ash).Contains("Ashlands") && PoleCommands.ShaderLook(PoleShaderRegions.Look.None).Contains("neither"),
+          $"bc_poles says it: {regionLine}");
+        var painted = World(24000f);
+        typeof(BC.BetterContinentsSettings).GetField("HeatMap", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(painted, RuntimeHelpers.GetUninitializedObject(typeof(ImageMapFloat)));
+        C(painted.HasHeatMap && PoleFixes.RegionsWanted(painted), "a world with a heat map (scale above 0): its Ashlands are painted, so the looks are wanted by region");
+        painted.HeatMapScale = 0f;
+        C(!PoleFixes.RegionsWanted(painted), "the heat map's scale at 0: it decides nothing, so no regions");
+        painted.HeatMapScale = 10f;
+        PoleFixes.InWorld = false;
+        C(!PoleFixes.RegionsWanted(painted), "in the menu: none");
+        PoleFixes.InWorld = true;
+        PoleFixes.Refresh(painted);
+        C(PoleFixes.ShaderRegions && !PoleFixes.Active && PoleFixes.ShaderScale == 2.4f, "Refresh on that world: regions on, the pole fixes still off (the layout's scale is still known, and not used by the swap)");
+        PoleFixes.Refresh(fury);
+        C(!PoleFixes.ShaderRegions, "back on a world without maps: off");
+        bool wasRegions = PoleFixes.SetRegions(true);
+        C(wasRegions && PoleFixes.ShaderRegions, "regions on for a world (SetRegions): the swap is asked for the looks by region");
+        PoleFixes.Refresh(fury);
+        C(!PoleFixes.ShaderRegions, "Refresh on a world without maps turns them off again");
+
+        PoleFixes.StretchSource = () => 2f;
+        PoleFixes.Refresh(plain);
+        C(PoleFixes.Active && PoleFixes.ShaderScale == 2f && !PoleFixes.ShaderScaleIsLayout, "a plain stretched world, as before: the shader scale is the stretch, and it is not the layout's");
+        PoleFixes.SetRegions(true);
+        C(!PoleFixes.ShaderRegions, "a plain stretched world never has regions, whatever was set: its poles are the stretched rings");
+        PoleFixes.SetRegions(false);
+        PoleFixes.StretchSource = () => 1f;
+        PoleFixes.Refresh(fury);
+        PoleFixes.InWorld = false;
+        PoleFixes.Refresh(fury);
+        C(PoleFixes.ShaderScale == 1f && !PoleFixes.ShaderScaleIsLayout, "leaving the world: back to 1");
+      }
+      finally
+      {
+        EWS.Installed = savedEws;
+        BC.ExpandWorldSizeGeometry = savedEwsSize;
+        PoleFixes.SetLayoutScale(1f);
+        PoleFixes.SetRegions(false);
+      }
     }
     finally
     {

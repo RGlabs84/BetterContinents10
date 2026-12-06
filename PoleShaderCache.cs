@@ -1,4 +1,4 @@
-// Added by Wubarrk on 2026-11-24 for the pole shader swap (0.11.0, stage 2 + 3: the patcher inside Better Continents).
+// Added by Wubarrk on 2026-11-24 for the pole shader swap (0.11.0, stage 2 + 3: the patcher inside Better Continents), and modified on 2026-12-06 for several sets of copies in one run (0.11.2: the three looks).
 // SPDX-License-Identifier: MIT
 
 using System;
@@ -23,6 +23,9 @@ namespace BetterContinents;
 // "<same name>.failed" with this Better Continents' version and the reason, deletes the partial file, and keeps the game's own shaders; the next start does not try again until
 // Better Continents is another version (the patcher may have changed) or the player deletes the marker.
 //
+// 0.11.2: one run can make several sets of copies, one after another (the three looks of a world whose Deep North and Ashlands are painted: PoleRings.Neither, DeepEverywhere,
+// AshEverywhere; file names end in _pole1nn, _pole1an, _pole1na). A plain stretch is a run of one set, named as before (_pole2).
+//
 // The work runs on one low-priority thread and touches no Unity object: the paths are read on the main thread first, and the log lines go through a queue the main thread drains.
 internal static class PoleShaderCache
 {
@@ -39,20 +42,26 @@ internal static class PoleShaderCache
   private sealed class Run
   {
     public volatile Phase Phase = Phase.Running;
-    public double Stretch;
+    public string Key = "";
     public string Folder = "";
     public readonly ConcurrentQueue<string> Log = new();
     public readonly List<string> Files = [];   // written under a lock by the worker, read when Phase is Done
+    public readonly Dictionary<string, List<string>> FilesByTag = [];   // the same files, by the set they belong to (PoleRings.Tag); under the same lock
     public string Failure = "";
     public long Milliseconds;
   }
 
   private static Run? run;
   /// <summary>Where the one-time patch for stretch s is (Idle: not started for this s).</summary>
-  internal static Phase StateFor(double s) => run != null && run.Stretch == s ? run.Phase : Phase.Idle;
+  internal static Phase StateFor(PoleRings s) => StateFor(s.Tag);
+  /// <summary>The same for a run of several sets (Key).</summary>
+  internal static Phase StateFor(string key) => run != null && run.Key == key ? run.Phase : Phase.Idle;
   internal static string FailureText => run?.Failure ?? "";
 
   internal static string Tag(double s) => "_pole" + PoleShaderPatcher.G(s);
+  internal static string Tag(PoleRings rings) => "_pole" + rings.Tag;
+  /// <summary>What names a run: its sets' tags ("2"; "1nn+1an+1na").</summary>
+  internal static string Key(IEnumerable<PoleRings> sets) => string.Join("+", sets.Select(r => r.Tag));
 
   /// <summary>What the copies in a cache file are made like. "n" (0.11.1): they keep the game's own shader names. 0.11.0's files have no generation in their name: their copies are
   /// renamed "&lt;name&gt; (pole xS)", which other mods do not recognise, so they are made again rather than used.</summary>
@@ -62,12 +71,17 @@ internal static class PoleShaderCache
   internal static string Prefix(string bundle, string md5) => $"{bundle}-{md5.Substring(0, 12)}-{Generation}-p";
 
   /// <summary>Starts the one-time patch for stretch s if it is not running or done for it. Main thread. bundlesDir = StreamingAssets/SoftRef/Bundles. Returns false when it cannot start.</summary>
-  internal static bool Begin(double s, string bundlesDir, string cacheFolder, bool includeWater, string version)
+  internal static bool Begin(PoleRings s, string bundlesDir, string cacheFolder, bool includeWater, string version) => Begin([s], bundlesDir, cacheFolder, includeWater, version);
+
+  /// <summary>The same for several sets of copies, made one after another in one run.</summary>
+  internal static bool Begin(PoleRings[] sets, string bundlesDir, string cacheFolder, bool includeWater, string version)
   {
     if (run is { Phase: Phase.Running }) return true;
-    if (run != null && run.Stretch == s && run.Folder == cacheFolder) return true;
-    var r = run = new Run { Stretch = s, Folder = cacheFolder };
-    var worker = new Thread(() => Work(r, s, bundlesDir, cacheFolder, includeWater, version)) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "BetterContinents pole shader patch" };
+    string key = Key(sets);
+    if (run != null && run.Key == key && run.Folder == cacheFolder) return true;
+    var r = run = new Run { Key = key, Folder = cacheFolder };
+    var copy = (PoleRings[])sets.Clone();
+    var worker = new Thread(() => Work(r, copy, bundlesDir, cacheFolder, includeWater, version)) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "BetterContinents pole shader patch" };
     worker.Start();
     return true;
   }
@@ -88,19 +102,39 @@ internal static class PoleShaderCache
     lock (r.Files) return [.. r.Files];
   }
 
+  /// <summary>The cache files of one set of a run (when Done).</summary>
+  internal static List<string> ReadyFiles(PoleRings set)
+  {
+    var r = run;
+    if (r == null || r.Phase != Phase.Done) return [];
+    lock (r.Files) return r.FilesByTag.TryGetValue(set.Tag, out var files) ? [.. files] : [];
+  }
+
   internal static string Timing => run == null ? "" : $"{run.Milliseconds / 1000.0:0.0} s";
 
   internal static void Forget() => run = null;
 
-  private static void Work(Run r, double s, string bundlesDir, string folder, bool includeWater, string version)
+  private static void Work(Run r, PoleRings[] sets, string bundlesDir, string folder, bool includeWater, string version)
   {
     var started = System.Diagnostics.Stopwatch.StartNew();
     try
     {
       Directory.CreateDirectory(folder);
       var work = Path.Combine(folder, "work");
-      string tag = Tag(s);
       int made = 0, reused = 0, failed = 0, missing = 0;
+      foreach (var s in sets)
+      {
+      string tag = Tag(s);
+      string what = s.Plain ? "a stretch of " + s.Scale.ToString("0.###", CultureInfo.InvariantCulture) : "the look " + s.Tag;
+      void Keep(string file)
+      {
+        lock (r.Files)
+        {
+          r.Files.Add(file);
+          if (!r.FilesByTag.TryGetValue(s.Tag, out var list)) r.FilesByTag[s.Tag] = list = [];
+          list.Add(file);
+        }
+      }
       foreach (var (bundle, shaders) in Targets)
       {
         if (bundle == "eb7a4308" && !includeWater) continue;
@@ -116,7 +150,7 @@ internal static class PoleShaderCache
         var existing = Directory.GetFiles(folder, prefix + "*" + tag);
         if (existing.Length > 0)
         {
-          lock (r.Files) r.Files.Add(existing[0]);
+          Keep(existing[0]);
           reused++;
           r.Log.Enqueue($"Pole shader swap: {Path.GetFileName(existing[0])} is already made (kept from an earlier start): {string.Join(", ", shaders)}.");
           continue;
@@ -128,7 +162,7 @@ internal static class PoleShaderCache
           r.Log.Enqueue($"Pole shader swap: an earlier start could not patch {bundle} with this version of Better Continents ({Path.GetFileName(marker)} says why); the game's own {string.Join(", ", shaders)} stay. Delete that file to try again.");
           continue;
         }
-        r.Log.Enqueue($"Pole shader swap: patching the game's own {string.Join(", ", shaders)} from {bundle} for a stretch of {s.ToString("0.###", CultureInfo.InvariantCulture)} (one time, in the background; the game goes on).");
+        r.Log.Enqueue($"Pole shader swap: patching the game's own {string.Join(", ", shaders)} from {bundle} for {what} (one time, in the background; the game goes on).");
         var tmpOut = Path.Combine(folder, $"tmp-{bundle}-{md5.Substring(0, 12)}{tag}");
         var each = System.Diagnostics.Stopwatch.StartNew();
         try
@@ -139,7 +173,7 @@ internal static class PoleShaderCache
           File.Move(tmpOut, final);
           foreach (var old in Directory.GetFiles(folder, bundle + "-*" + tag))   // an earlier game version's copy of the same bundle, or an earlier generation's (0.11.0's renamed copies)
             if (!Path.GetFileName(old).StartsWith(prefix, StringComparison.Ordinal) && !old.EndsWith(".failed", StringComparison.Ordinal)) { try { File.Delete(old); } catch (Exception) { } }
-          lock (r.Files) r.Files.Add(final);
+          Keep(final);
           made++;
           GC.Collect();   // between the bundles too: the biggest one never sits on top of the previous one's leftovers
           r.Log.Enqueue($"Pole shader swap: made {Path.GetFileName(final)} ({new FileInfo(final).Length / 1024} KB) in {each.ElapsedMilliseconds / 1000.0:0.0} s: " +
@@ -153,6 +187,7 @@ internal static class PoleShaderCache
           try { File.WriteAllText(Path.Combine(folder, prefix + "x" + tag + ".failed"), "version " + version + "\n" + reason + "\n" + e.StackTrace); } catch (Exception) { }
           r.Log.Enqueue($"Pole shader swap: could not patch {bundle} ({reason}); nothing was kept of it, the game's own {string.Join(", ", shaders)} stay.");
         }
+      }
       }
       try { Directory.Delete(work, true); } catch (Exception) { }
       GC.Collect();   // the patcher's working memory (bundle reads, AssetsTools structures, LZ4 buffers) is garbage now: give it back on this thread, once

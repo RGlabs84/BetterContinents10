@@ -6,8 +6,9 @@
     <LangVersion>preview</LangVersion>
     <nullable>enable</nullable>
     <!-- tools/ holds separate programs (the offline alt-biome harness, the Hexium packer). Without this the SDK
-         would compile their sources into the mod and offer their build output as reference candidates. -->
-    <DefaultItemExcludes>$(DefaultItemExcludes);tools/**;unity/**;patcher/**</DefaultItemExcludes>
+         would compile their sources into the mod and offer their build output as reference candidates. share/ (untracked) holds copies of this mod's
+         own sources packed for other modders: compiled in, every member is defined twice (0.11.2). -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);tools/**;unity/**;patcher/**;share/**</DefaultItemExcludes>
     <!-- Studio rule (2026-11-20): ship the PDB that matches the DLL (plugins/BetterContinents.pdb), no home-folder path in either file, no SourceLink.
          python3 ~/WubarrkCODING/libs-Tools/pdb_match.py dist/plugins/BetterContinents.dll dist/plugins/BetterContinents.pdb checks the pair (0.11.0). -->
     <PathMap>$(MSBuildProjectDirectory)=BetterContinents,$(NuGetPackageRoot)=nuget/</PathMap>

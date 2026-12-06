@@ -184,7 +184,26 @@ ground is not touched. This is a fix for worlds you did not make with maps; a Be
 | `Fix Poles On Stretched Worlds` | `[13 BetterContinents.BiomeUpgrade]` | On |
 | `Pole Shader Swap (experimental)` | `[13 BetterContinents.BiomeUpgrade]` | **Off** |
 
-`bc_poles` prints the state and `bc_poles at <x> <z>` what each consumer answers at a real position, tagged `[poles]`.
+**Since 0.11.2 the shader swap also covers a Better Continents world laid out to its own World Size** (made since 0.10, World
+Size other than 10000, no Expand World Size). The game's shaders draw the Deep North's snow look on trees, rocks, build pieces
+and the ground outside a circle compiled into them (12,000 m round a point 4,000 m south of the centre, in real metres), while
+such a world's own rings are World Size / 10000 times the game's. With the swap on, the copies are made for that scale: on a
+World Size of 24000 the centre is 9,600 m south and the radius 28,800 m, so the look begins at z = +19,200 m on the axis. The
+pole fixes stay off there (the world's weather, snow paint and sea already follow its own rules), and the water shader's copy
+is never used. **It stays a circle:** a Deep North that the biome map paints somewhere else (an island, or land south of the
+scaled circle) gets no snow look, and land of another biome north of the circle does. Checked offline only as of 0.11.2.
+
+**Since 0.11.2, on a world whose Deep North or Ashlands are painted, the swap goes by region** (`Pole Shader Regions`, on by
+default, same section; it does nothing unless the swap is on). A biome map, or a cold map or a heat map with a scale above 0,
+makes it so. The rings are then taken out of the shaders: each tree, rock and build piece gets the Deep North's look where `IsDeepnorth` says so (the cold map, else the biome map's Deep North), the Ashlands'
+look where `IsAshlands` says so (the heat map, else the biome map's Ashlands), and neither elsewhere. So a painted Deep North
+island is snowed on and nothing else is. The ground takes no region's look: it is drawn as its biome everywhere (land outside
+the game's snow circle was bare brown earth before). The edge of a look is soft and wanders some 40 m to either side of the
+painted border, an object keeps the look of the place where it appeared, and the water is not touched. `bc_poles at <x> <z>` says
+which look a place gets. Seen in a game on Direct3D 11 only as of 0.11.2: say so to the human.
+
+`bc_poles` prints the state (since 0.11.2 with a `shader rings` line: the scale, where it comes from, where the snow look
+begins, whether the swap is on) and `bc_poles at <x> <z>` what each consumer answers at a real position, tagged `[poles]`.
 `bc_poleshader` prints the swap's state, and `bc_poleshader near [metres]` lists the renderers around the player.
 
 > **Human:** **Pole Shader Swap is experimental. Never switch it on for the human.** It makes patched copies of the game's own shaders

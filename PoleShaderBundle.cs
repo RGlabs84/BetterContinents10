@@ -1,4 +1,4 @@
-// Added by Wubarrk on 2026-11-24 for the pole shader swap (0.11.0, stage 2 + 3: the patcher inside Better Continents).
+// Added by Wubarrk on 2026-11-24 for the pole shader swap (0.11.0, stage 2 + 3: the patcher inside Better Continents), and modified on 2026-12-06 for rings that are everywhere or nowhere (0.11.2: PoleRings).
 // SPDX-License-Identifier: MIT
 
 using System;
@@ -39,7 +39,7 @@ internal static class PoleShaderBundle
   };
 
   /// <summary>Makes the copy of `shaderNames` (original names) of `sourceBundle` for stretch `s` at `outPath`. Throws on anything the patcher does not know; the caller keeps the game's own.</summary>
-  internal static Result Build(string sourceBundle, IList<string> shaderNames, double s, string outPath, string workDir, Action<string>? log = null)
+  internal static Result Build(string sourceBundle, IList<string> shaderNames, PoleRings s, string outPath, string workDir, Action<string>? log = null)
   {
     Directory.CreateDirectory(workDir);
     var result = new Result();
@@ -109,7 +109,7 @@ internal static class PoleShaderBundle
         var guid = field["m_AssetGUID"];
         var old16 = new byte[16];
         for (int q = 0; q < 4; q++) BitConverter.GetBytes(guid["data[" + q + "]"].AsUInt).CopyTo(old16, 4 * q);
-        var fresh = PoleShaderPatcher.Retag(old16, s);
+        var fresh = PoleShaderPatcher.Retag(old16, s.Tag);
         for (int q = 0; q < 4; q++) guid["data[" + q + "]"].AsUInt = BitConverter.ToUInt32(fresh, 4 * q);
         result.PerShader[name] = stats;
         result.Stats.Merge(stats);
@@ -141,7 +141,7 @@ internal static class PoleShaderBundle
 
       // 4. the AssetBundle object: its name, the preload table, the container and the dependency list
       string baseName = Path.GetFileName(sourceBundle);
-      string tag = "pole" + PoleShaderPatcher.G(s);
+      string tag = "pole" + s.Tag;
       abField["m_Name"].AsString = baseName + "_" + tag;
       abField["m_AssetBundleName"].AsString = baseName + "_" + tag;
       var preload = abField["m_PreloadTable"]["Array"];
@@ -185,7 +185,7 @@ internal static class PoleShaderBundle
       // 5. write the objects back; the fresh CAB name; no .resS streams
       foreach (var (info, field, _) in kept) info.SetNewData(field);
       abInfo.SetNewData(abField);
-      string newCab = "CAB-" + PoleShaderPatcher.RetagName(oldCab, s);
+      string newCab = "CAB-" + PoleShaderPatcher.RetagName(oldCab, s.Tag);
       result.Cab = newCab;
       var serDir = dirs[serialized];
       serDir.SetNewData(af.file);
@@ -223,7 +223,7 @@ internal static class PoleShaderBundle
   }
 
   // The platform blobs of one Shader object: decompressed, patched, compressed again, and the lengths, offsets and the blob put back.
-  private static void PatchShader(AssetTypeValueField shader, double s, string name, PatchStats stats, SortedSet<int> platformsSeen)
+  private static void PatchShader(AssetTypeValueField shader, PoleRings s, string name, PatchStats stats, SortedSet<int> platformsSeen)
   {
     var platforms = shader["platforms"]["Array"].Children;
     var offsets = shader["offsets"]["Array"].Children;

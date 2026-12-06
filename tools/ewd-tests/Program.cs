@@ -46,7 +46,7 @@ internal sealed class LogHandler : ILogHandler
 
 internal static partial class Program
 {
-  const string EwdDll = "/home/rohan/WubarrkCODING/libs-Tools/1.0/thirdparty/expand-world-data-2026-09-29/ExpandWorldData-1.73.0/ExpandWorldData.dll";
+  static readonly string EwdDll = LibsPath.Root + "/1.0/thirdparty/expand-world-data-2026-09-29/ExpandWorldData-1.73.0/ExpandWorldData.dll";
 
   const Heightmap.Biome DeadWastes = (Heightmap.Biome)0x400;
   const Heightmap.Biome AshenMarsh = (Heightmap.Biome)0x800;
@@ -81,9 +81,9 @@ internal static partial class Program
     var dirs = new[]
     {
       AppContext.BaseDirectory,
-      "/home/rohan/WubarrkCODING/libs-Tools/1.0/client",
-      "/home/rohan/WubarrkCODING/libs-Tools",
-      "/home/rohan/WubarrkCODING/libs-Tools/BepInEx/core",
+      LibsPath.Root + "/1.0/client",
+      LibsPath.Root + "",
+      LibsPath.Root + "/BepInEx/core",
       "/home/rohan/.local/share/Steam/steamapps/common/Valheim/valheim_Data/Managed",
       Path.GetDirectoryName(EwdDll)!,
       Path.GetDirectoryName(Bridge.Releases["bridge179"].Dll)!,

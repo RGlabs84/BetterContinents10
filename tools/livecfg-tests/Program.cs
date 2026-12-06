@@ -295,10 +295,10 @@ internal static class Program
     C(lakeGroup.Settings.Select(x => x.Key).SequenceEqual(["Lake Depth Scale", "Lake Build Range", "Lake Build Budget", "Lake Sound", "Lakes On Map"]) && lakeGroup.Settings.All(x => x.Section == "12 BetterContinents.Lakes"),
       "the lakes section 12 holds Lake Depth Scale, Lake Build Range, Lake Build Budget, Lake Sound and Lakes On Map");
     var upgradeGroup = SettingsSchema.Groups[13];
-    C(upgradeGroup.Settings.Select(x => x.Key).SequenceEqual(["Verbose Log", "Built-in Wastes Rule", "Fit Location Windows To The World Radius", "Fix Poles On Stretched Worlds", "Pole Shader Swap (experimental)"])
+    C(upgradeGroup.Settings.Select(x => x.Key).SequenceEqual(["Verbose Log", "Built-in Wastes Rule", "Fit Location Windows To The World Radius", "Fix Poles On Stretched Worlds", "Pole Shader Swap (experimental)", "Pole Shader Regions"])
       && upgradeGroup.Settings.All(x => x.Scope == SettingScope.Live && !x.ReadsIntoSettings && x.ConsoleGroup == null) && !SettingsSchema.UpgradeVerbose.Default && SettingsSchema.UpgradeBuiltinWastes.Default
-      && SettingsSchema.UpgradeFitLocations.Default && SettingsSchema.FixPoles.Default && !SettingsSchema.PoleShaderSwapSwitch.Default,
-      "section 13 holds Verbose Log (off), Built-in Wastes Rule (on), Fit Location Windows To The World Radius (on), Fix Poles On Stretched Worlds (on) and Pole Shader Swap (experimental) (off); all live, part of no world's settings");
+      && SettingsSchema.UpgradeFitLocations.Default && SettingsSchema.FixPoles.Default && !SettingsSchema.PoleShaderSwapSwitch.Default && SettingsSchema.PoleShaderRegionsSwitch.Default,
+      "section 13 holds Verbose Log (off), Built-in Wastes Rule (on), Fit Location Windows To The World Radius (on), Fix Poles On Stretched Worlds (on), Pole Shader Swap (experimental) (off) and Pole Shader Regions (on, 0.11.2); all live, part of no world's settings");
     C(SettingsSchema.LakeDepthScale.Scope == SettingScope.World && SettingsSchema.LakeDepthScale.ReadsIntoSettings && SettingsSchema.LakeDepthScale.Default == 0.5f && SettingsSchema.LakeDepthScale.Limits == (0f, 3f)
       && SettingsSchema.LakeDepthScale.ConsoleGroup == null,
       "Lake Depth Scale is the one world setting of it (0.5, 0 to 3); a running world's is changed by bc_lake depth, not by a bc console group (that would regenerate the zones)");

@@ -133,7 +133,7 @@ internal static partial class Program
     C(HasType(ewd182, "ExpandWorldData.WorldInfo") && !HasType(ewd182, "ExpandWorldData.Compatibility.WorldInfo"), "Expand World Data 1.82 has WorldInfo in the flat namespace again (ExpandWorldData.WorldInfo): Expand World Size's old lookup resolves natively with it");
     var ews = new (string Label, string Path)[]
     {
-      ("Expand World Size 1.45", "/home/rohan/WubarrkCODING/libs-Tools/1.0/thirdparty/expand-world-size-2026-10-26/ExpandWorldSize-1.45.0/ExpandWorldSize.dll"),
+      ("Expand World Size 1.45", LibsPath.Root + "/1.0/thirdparty/expand-world-size-2026-10-26/ExpandWorldSize-1.45.0/ExpandWorldSize.dll"),
       ("Expand World Size 1.46 (the copy of New Dawn's staging)", "/home/rohan/valheim-testbed/cart-probe/newdawn-dd/Whitelist/JereKuusela-Expand_World_Size-1.46.0/plugins/ExpandWorldSize.dll"),
     };
     foreach (var (label, path) in ews)
