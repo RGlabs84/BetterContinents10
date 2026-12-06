@@ -1,0 +1,13 @@
+# The Wastes sample (tools/sample-wastes/make_sample.py). The first ten are Better Continents' default legend; the last is Expand World Data's biome
+# "wastes" (MonkeyMagicMan's The Wastes), in the colour Better Continents registers for it (BiomeApi.WastesColour = The Wastes' minimap colour).
+None: 000000
+Meadows: 00FF00
+BlackForest: 007F00
+Swamp: 7F7F00
+Mountain: FFFFFF
+Plains: FFFF00
+Mistlands: 7F7F7F
+AshLands: FF0000
+DeepNorth: 00FFFF
+Ocean: 0000FF
+wastes: D99940

@@ -7,13 +7,37 @@
     <nullable>enable</nullable>
     <!-- tools/ holds separate programs (the offline alt-biome harness, the Hexium packer). Without this the SDK
          would compile their sources into the mod and offer their build output as reference candidates. -->
-    <DefaultItemExcludes>$(DefaultItemExcludes);tools/**;unity/**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);tools/**;unity/**;patcher/**</DefaultItemExcludes>
+    <!-- Studio rule (2026-11-20): ship the PDB that matches the DLL (plugins/BetterContinents.pdb), no home-folder path in either file, no SourceLink.
+         python3 ~/WubarrkCODING/libs-Tools/pdb_match.py dist/plugins/BetterContinents.dll dist/plugins/BetterContinents.pdb checks the pair (0.11.0). -->
+    <PathMap>$(MSBuildProjectDirectory)=BetterContinents,$(NuGetPackageRoot)=nuget/</PathMap>
+    <DebugType>portable</DebugType>
+    <EnableSourceLink>false</EnableSourceLink>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+    <Deterministic>true</Deterministic>
+    <!-- Where the merged DLL and PDB are copied (dist by default; -p:DistDir=dist-swap builds a variant beside the release one). -->
+    <DistDir Condition="'$(DistDir)' == ''">dist</DistDir>
   </PropertyGroup>
+  <!-- 0.11.0: the biome upgrade core is compiled in (Upgrade/Core, Upgrade/Game; namespace BiomeUpgrade.*). Its state codec reads and writes JSON with the game's own Newtonsoft.Json,
+       which is never copied or merged. -->
+  <ItemGroup>
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>..\libs-Tools\Newtonsoft.Json.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
   <Target Name="CopyDLL" AfterTargets="ILRepacker">
-    <MakeDir Directories="$(ProjectDir)dist/plugins" />
-    <Copy SourceFiles="$(TargetDir)$(ProjectName).dll" DestinationFolder="$(ProjectDir)dist/plugins" />
+    <!-- ILRepack records the PDB's path in the merged DLL as its temporary folder under the builder's home: the entry is rewritten to the file's own name (pdb_match.py). -->
+    <Exec Command="python3 &quot;$(ProjectDir)tools/fix_rsds_path.py&quot; &quot;$(TargetPath)&quot;" ContinueOnError="true" />
+    <MakeDir Directories="$(ProjectDir)$(DistDir)/plugins" />
+    <Copy SourceFiles="$(TargetDir)$(ProjectName).dll" DestinationFolder="$(ProjectDir)$(DistDir)/plugins" />
+    <Copy SourceFiles="$(TargetDir)$(ProjectName).pdb" DestinationFolder="$(ProjectDir)$(DistDir)/plugins" Condition="Exists('$(TargetDir)$(ProjectName).pdb')" />
     <Message Text="Copied to dist/plugins." Importance="High" />
   </Target>
+  <!-- 0.11.0: the preloader patcher (patcher/), built beside the plugin into $(DistDir)/patchers. It is a separate DLL: BepInEx loads patchers before any plugin. -->
+  <ItemGroup>
+    <ProjectReference Include="patcher/BetterContinents.Compat.csproj" ReferenceOutputAssembly="false" AdditionalProperties="DistDir=$(DistDir)" />
+  </ItemGroup>
   <ItemGroup>
     <Reference Include="BepInEx">
       <HintPath>..\libs-Tools\BepInEx.dll</HintPath>
@@ -102,6 +126,8 @@
     <PackageReference Include="System.Memory" Version="4.6.3" />
     <PackageReference Include="ILRepack.Lib.MSBuild.Task" Version="2.0.44.1" />
     <PackageReference Include="SixLabors.ImageSharp" Version="2.1.13" />
+    <!-- MIT. The pole shader swap reads the game's own bundles with it (PoleShaderBundle); ILRepack merges it into the DLL. -->
+    <PackageReference Include="AssetsTools.NET" Version="3.0.5" />
     <PackageReference Include="System.Buffers" Version="4.6.1" />
     <PackageReference Include="System.Numerics.Vectors" Version="4.6.1" />
     <PackageReference Include="System.Runtime.CompilerServices.Unsafe" Version="6.1.2" />

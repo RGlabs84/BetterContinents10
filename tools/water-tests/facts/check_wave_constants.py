@@ -5,14 +5,14 @@
 libs-Tools: speed, length, height, sharpness and direction index of each of the ten waves; the ten directions normalised in float32 as Vector2.normalized
 makes them) and against the shader's literals in the game's compiled water (WATER-SHADER-FACTS.md). Exits 1 on a difference.
 
-    check_wave_constants.py [WaterVolume.cs]       (default: ~/WubarrkCODING/libs-Tools/Decompiled_1.0.17/assembly_valheim/WaterVolume.cs)
+    check_wave_constants.py [WaterVolume.cs]       (default: ~/WubarrkCODING/libs-Tools/Decompiled_1.0.21/assembly_valheim/WaterVolume.cs)
 Skips with a note when the decompile is not there. Plain Python (float32 through struct).
 """
 import os, re, struct, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HLSL = os.path.join(HERE, "..", "..", "..", "unity", "Sea", "SeaWaves.hlsl")
-CS = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/WubarrkCODING/libs-Tools/Decompiled_1.0.17/assembly_valheim/WaterVolume.cs")
+CS = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/WubarrkCODING/libs-Tools/Decompiled_1.0.21/assembly_valheim/WaterVolume.cs")
 
 
 def f32(x):

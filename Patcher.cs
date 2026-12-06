@@ -23,6 +23,8 @@ public partial class BetterContinents
     // steps that can throw (another mod's transpiler can fail a Harmony patch), so that a world that is not high never runs on with the
     // patches of the one before it.
     PatchHighTerrain();
+    // 0.11.0: whether the pole fixes (PoleFixes) are on for this world: after the high-terrain step (which stays first), before the toggles and the sea's candidacy.
+    PoleFixes.Refresh(Settings);
     UpdateGeometry();
     PatchHeightmap();
     PatchBiomeColor();
@@ -291,6 +293,12 @@ public partial class BetterContinents
       s => s.ShapesWorld && s.HasBiomeMap,
       OnWorldGenerator(nameof(WorldGenerator.GetBiome), [typeof(float), typeof(float), typeof(float), typeof(bool)],
         nameof(WorldGeneratorPatch.GetBiomePrefix), HookKind.Prefix, after: [EWD.GUID])),
+    // 0.11.0: a world upgraded by BiomeUpgrade holds an overlay (BiomeOverlay) that puts a biome where the ground is not explored. A postfix, after every prefix and
+    // the original: it relabels the land biome the world has there, and leaves the sea, the Ashlands and the Deep North as they are.
+    new("WorldGenerator.GetBiome, upgrade overlay",
+      s => s.ShapesWorld && BiomeOverlayStore.Active,
+      OnWorldGenerator(nameof(WorldGenerator.GetBiome), [typeof(float), typeof(float), typeof(float), typeof(bool)],
+        nameof(WorldGeneratorPatch.GetBiomeOverlayPostfix), HookKind.Postfix, Priority.Last)),
     new("WorldGenerator.AddRivers",
       s => s.ShapesWorld && !s.RiversEnabled,
       OnWorldGenerator(nameof(WorldGenerator.AddRivers), null, nameof(WorldGeneratorPatch.AddRiversPrefix), HookKind.Prefix)),
@@ -370,16 +378,26 @@ public partial class BetterContinents
         typeof(SpawnSystemPatch), nameof(SpawnSystemPatch.UpdateSpawnListEnable), HookKind.Prefix),
       new Hook(() => AccessTools.Method(typeof(SpawnSystem), nameof(SpawnSystem.UpdateSpawnList)), "SpawnSystem.UpdateSpawnList",
         typeof(SpawnSystemPatch), nameof(SpawnSystemPatch.UpdateSpawnListDisable), HookKind.Postfix)),
+    // 0.11.0, the pole fixes on a plain Expand World Size world (PoleFixes): the snow paint and the calm sea ask the stretched ring, not the game's at real metres.
+    new("TerrainComp.PaintCleared, stretched ring",
+      PoleFixes.Wanted,
+      new Hook(PoleFixes.TerrainCompTarget, "TerrainComp.PaintCleared", typeof(PoleFixes), nameof(PoleFixes.TerrainCompTranspiler), HookKind.Transpiler))
+    { ViaProcessor = true, FailureMessage = "Could not patch TerrainComp.PaintCleared, so the snow paint keeps the game's Deep North circle: " },
+    new("WorldGenerator.DeepNorthWaveFade, stretched ring",
+      PoleFixes.Wanted,
+      new Hook(() => AccessTools.Method(typeof(WorldGenerator), nameof(WorldGenerator.DeepNorthWaveFade), [typeof(float), typeof(float)]),
+        "WorldGenerator.DeepNorthWaveFade(float,float)", typeof(PoleFixes), nameof(PoleFixes.DeepNorthWaveFadePrefix), HookKind.Prefix))
+    { ViaProcessor = true, FailureMessage = "Could not patch WorldGenerator.DeepNorthWaveFade, so the calm sea keeps the game's circle: " },
     // BC's own sea (SeaPatches): the waves that boats, swimmers and fish feel follow the world's own Deep North instead of the game's circle, the
     // way the water BC draws does. Both run the game's code until the sea field is ready, and are on while the world's sea is a candidate for
     // BC's own (a client's Own Water setting only decides what it draws). After the world size: the field is built from the layout's IsDeepnorth.
     new("WorldGenerator.DeepNorthWaveFade (BC's sea)",
-      SeaPatches.Candidate,
+      SeaPatches.FeltCandidate,
       new Hook(() => AccessTools.Method(typeof(WorldGenerator), nameof(WorldGenerator.DeepNorthWaveFade), [typeof(float), typeof(float)]),
         "WorldGenerator.DeepNorthWaveFade(float,float)", typeof(SeaPatches), nameof(SeaPatches.DeepNorthWaveFadePrefix), HookKind.Prefix))
     { ViaProcessor = true, FailureMessage = "Could not patch WorldGenerator.DeepNorthWaveFade, so boats and fish feel the game's calm sea: " },
     new("WaterVolume.CalcWave (BC's sea)",
-      SeaPatches.Candidate,
+      SeaPatches.FeltCandidate,
       new Hook(SeaPatches.CalcWaveTarget, "WaterVolume.CalcWave(Vector3,float,Vector4,float,float,float)", typeof(SeaPatches),
         nameof(SeaPatches.CalcWavePrefix), HookKind.Prefix))
     { ViaProcessor = true, FailureMessage = "Could not patch WaterVolume.CalcWave, so boats and fish feel the game's waves: " },
@@ -632,7 +650,8 @@ public partial class BetterContinents
     if (!Settings.ShapesWorld)
       WorldSizeHelper.PatchWorldSize(HarmonyInstance, 10000f, 500f);
     else
-      WorldSizeHelper.PatchWorldSize(HarmonyInstance, Settings.WorldSize, Settings.EdgeSize);
+      // 0.11.0: a world of version 13 gets the ring fixes (Settings.RingFixes); a layout's ratio is World Size / 10000, 1 when the world is not laid out.
+      WorldSizeHelper.PatchWorldSize(HarmonyInstance, Settings.WorldSize, Settings.EdgeSize, Settings.RingFixes, LayoutGeometry(Settings).WorldRadius / 10000.0);
 
     WorldSizeHelper.PatchLayout(HarmonyInstance, LayoutGeometry(Settings));
   }

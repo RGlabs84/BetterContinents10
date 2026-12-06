@@ -33,7 +33,7 @@ internal static class Program
 
   // Types: the full names the member may be under (the first that exists in the DLL is used). Params and Returns are full names as
   // Cecil writes them; null: not checked.
-  sealed record Item(string Mod, string What, string BcSource, Kind Kind, string[] Types, string Name = "", string[]? Params = null, string? Returns = null, bool? Static = null, string[]? Literals = null, bool Lookup = true);
+  sealed record Item(string Mod, string What, string BcSource, Kind Kind, string[] Types, string Name = "", string[]? Params = null, string? Returns = null, bool? Static = null, string[]? Literals = null, bool Lookup = true, string? From = null);
 
   const string Biome = "Heightmap/Biome";
 
@@ -54,10 +54,28 @@ internal static class Program
     new("EWD", "Api.GetMinimapHeight(float, Biome)", "compatiblity/EWD.cs:82", Kind.Method,
       ["ExpandWorldData.Api"], "GetMinimapHeight", ["System.Single", Biome], "System.Single", true),
 
+    // ---- the upgrade core's bridge (Upgrade/Game/ModBridge.cs, folded in 0.11.0): looked up by reflection, each one optional there (the core says so and goes on) ----
+    new("EWD", "BiomeManager.HasData (static bool property)", "Upgrade/Game/ModBridge.cs", Kind.Method,
+      ["ExpandWorldData.BiomeManager", "ExpandWorldData.Biome.BiomeManager"], "get_HasData", [], "System.Boolean", true, null, true, "1.79.0"),   // 1.73 has none: the core then cannot tell whether Biome data is on and says so
+    new("EWD", "WorldInfo.WaterLevel (static float field)", "Upgrade/Game/ModBridge.cs", Kind.Field,
+      ["ExpandWorldData.WorldInfo", "ExpandWorldData.Compatibility.WorldInfo"], "WaterLevel", null, "System.Single", true),
+    new("EWD", "WorldInfo.Radius (static float field)", "Upgrade/Game/ModBridge.cs", Kind.Field,
+      ["ExpandWorldData.WorldInfo", "ExpandWorldData.Compatibility.WorldInfo"], "Radius", null, "System.Single", true),
+    new("EWD", "WorldInfo.TotalRadius (static float field)", "Upgrade/Game/ModBridge.cs", Kind.Field,
+      ["ExpandWorldData.WorldInfo", "ExpandWorldData.Compatibility.WorldInfo"], "TotalRadius", null, "System.Single", true),
+    new("EWD", "Configuration.WiggleFrequency (static float property)", "Upgrade/Game/ModBridge.cs", Kind.Method, ["ExpandWorldData.Configuration"], "get_WiggleFrequency", [], "System.Single", true),
+    new("EWD", "Configuration.WiggleWidth (static float property)", "Upgrade/Game/ModBridge.cs", Kind.Method, ["ExpandWorldData.Configuration"], "get_WiggleWidth", [], "System.Single", true),
+    new("EWD", "Configuration.DistanceWiggleLength (static float property)", "Upgrade/Game/ModBridge.cs", Kind.Method, ["ExpandWorldData.Configuration"], "get_DistanceWiggleLength", [], "System.Single", true),
+    new("EWD", "Configuration.DistanceWiggleWidth (static float property)", "Upgrade/Game/ModBridge.cs", Kind.Method, ["ExpandWorldData.Configuration"], "get_DistanceWiggleWidth", [], "System.Single", true),
+
     // ---- Expand World Size (compatiblity/EWS.cs) ----
     new("EWS", "plugin id", "compatiblity/EWS.cs:11 (EWS.GUID)", Kind.Plugin, [], "expand_world_size"),
     new("EWS", "ZoneGrid.Width (static int field: the save grid's width)", "compatiblity/EWS.cs (spec P0-2)", Kind.Field,
       ["ExpandWorldSize.ZoneGrid"], "Width", null, "System.Int32", true, null, false),
+
+    new("EWS", "Configuration.WorldStretch (static float property)", "Upgrade/Game/ModBridge.cs, PoleFixes.cs", Kind.Method, ["ExpandWorldSize.Configuration"], "get_WorldStretch", [], "System.Single", true),
+    new("EWS", "Configuration.WorldTotalRadius (static float property)", "Upgrade/Game/ModBridge.cs, SeaPatches.cs", Kind.Method, ["ExpandWorldSize.Configuration"], "get_WorldTotalRadius", [], "System.Single", true),
+    new("EWS", "Configuration.WorldRadius (static float property)", "Upgrade/Game/ModBridge.cs", Kind.Method, ["ExpandWorldSize.Configuration"], "get_WorldRadius", [], "System.Single", true),
 
     // ---- Upgrade World (compatiblity/UW.cs) ----
     new("UW", "plugin id", "compatiblity/UW.cs (UW.GUID)", Kind.Plugin, [], "upgrade_world"),
@@ -114,7 +132,7 @@ internal static class Program
       var md5 = Convert.ToHexString(System.Security.Cryptography.MD5.HashData(File.ReadAllBytes(dll.Path))).ToLowerInvariant();
       Console.WriteLine($"== {dll.Mod} {dll.Version} (md5 {md5[..8]}{(dll.Md5 != null && !md5.StartsWith(dll.Md5) ? $", expected {dll.Md5}" : "")})");
       using var module = ModuleDefinition.ReadModule(dll.Path, new ReaderParameters { InMemory = true });
-      foreach (var item in Items.Where(i => i.Mod == dll.Mod))
+      foreach (var item in Items.Where(i => i.Mod == dll.Mod && (i.From == null || Version.Parse(dll.Version) >= Version.Parse(i.From))))
       {
         var result = Resolve(module, item);
         if (result.Found && item.Lookup && result.TypeName != null && !Literals.Contains(result.TypeName) && !Literals.Contains(result.TypeName[(result.TypeName.LastIndexOfAny(['.', '/']) + 1)..]))
@@ -220,7 +238,7 @@ internal static class Program
             result.Add($"{relative}:{n + 1}: {token}");
         }
         foreach (Match m in guidToken.Matches(code))
-          if (!guids.Contains(m.Groups[1].Value))
+          if (!guids.Contains(m.Groups[1].Value) && !code.Contains("ConfigPath"))   // "expand_world" under BepInEx's config folder is the folder of the yaml files, not a plugin
             result.Add($"{relative}:{n + 1}: plugin id \"{m.Groups[1].Value}\"");
       }
     }

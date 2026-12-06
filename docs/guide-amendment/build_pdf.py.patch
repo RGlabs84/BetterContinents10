@@ -1,0 +1,48 @@
+--- build_pdf.py.orig	2026-11-25 09:26:07.081119659 -0500
++++ build_pdf.py	2026-11-25 09:27:02.813735786 -0500
+@@ -134,7 +134,7 @@
+     OUT_PDF = os.path.join(ROOT, 'BetterContinents-Guide-v010.pdf')
+     DRAFT_PDF = os.path.join(ROOT, 'BetterContinents-Guide-v010-DRAFT.pdf')
+     BASE_PDF = os.path.join(BUILD, 'guide-v010-base.pdf')
+-    ZIP_NAME = 'BetterContinents-Guide-0.10-edition-source.zip'
++    ZIP_NAME = 'BetterContinents-Guide-0.10-edition-0.11.0-amendment-source.zip'
+     STRUCTURE = [
+         ('about.md', 'front', []),
+         ('license.md', 'front', []),
+@@ -159,6 +159,7 @@
+         ('settings-reference.md', 'chapter', []),
+         ('console.md', 'chapter', []),
+         ('troubleshooting.md', 'chapter', []),
++        ('amendment-0110.md', 'chapter', []),   # 2026-11-25: the amendment for Better Continents 0.11.0
+         ('formulas.md', 'appendix', []),
+         ('history.md', 'appendix', []),
+         ('../LICENSE', 'appendix', []),   # GPL-3.0 text, rendered verbatim
+@@ -1140,7 +1141,7 @@
+         canv.drawRightString(PAGE_W - MARGIN_R, y_head, doc.running)
+     y_foot = MARGIN_B - 11 * mm
+     canv.line(MARGIN_L, y_foot + 4.5 * mm, PAGE_W - MARGIN_R, y_foot + 4.5 * mm)
+-    canv.drawString(MARGIN_L, y_foot, 'GPL-3.0 \u2014 modified version' + ('' if DRAFT else ' (Wubarrk, %s); see the License page' % ('2026-10-26' if V010 else '2026-10-06')))
++    canv.drawString(MARGIN_L, y_foot, 'GPL-3.0 \u2014 modified version' + ('' if DRAFT else ' (Wubarrk, %s); see the License page' % ('2026-11-25' if V010 else '2026-10-06')))
+     if DRAFT:
+         canv.setFont(FONT['BodyBold'], 8.6)
+         canv.setFillColor(colors.HexColor('#b00020'))
+@@ -1186,6 +1187,7 @@
+         lines = [
+             (FONT['BodyBold'], 12, 'Rewritten for Better Continents 0.10.x by Wubarrk'),
+             (FONT['Body'], 10.5, 'with Claude (Anthropic) as the drafting agent, October 2026'),
++            (FONT['Body'], 10.5, 'With an amendment for Better Continents 0.11.0, November 2026'),
+             (FONT['Body'], 10.5, 'Based on the guide originally written by billw2012 and maintained by Jere Kuusela'),
+             (FONT['Body'], 9.5, 'Checked against the Better Continents source and the Valheim 1.0 game data'),
+         ]
+@@ -1346,9 +1348,10 @@
+             print('  note: could not set attachment %s (%s)' % (attr, e))
+     writer.add_metadata({
+         '/Title': ('Better Continents Guide \u2014 updated edition for Valheim 1.0 / Better Continents 0.10.x'
++                   + (', with the 0.11.0 amendment' if V010 else '')
+                    + (' (DRAFT)' if DRAFT else '')),
+         '/Author': 'billw2012 (original author), Jere Kuusela (maintainer); edition by Wubarrk',
+-        '/Subject': 'Better Continents world generation mod for Valheim: guide, modified version of %s ' % ('2026-10-26' if V010 else '2026-10-06') +
++        '/Subject': 'Better Continents world generation mod for Valheim: guide, modified version of %s ' % ('2026-11-25' if V010 else '2026-10-06') +
+                     '(GPL-3.0)',
+         '/Keywords': 'Valheim, Better Continents, world generation, heightmap, biome map, alt biomes, export, '
+                      'import, biome precision, GPL-3.0',

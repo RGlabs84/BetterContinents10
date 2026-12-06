@@ -1,4 +1,4 @@
-// Added by Wubarrk on 2026-09-22 for alt-biome planting (0.8.1), and on 2026-09-25 for version-agnostic wording (0.9.1), and on 2026-10-07 for baked placements (0.10.4).
+// Added by Wubarrk on 2026-09-22 for alt-biome planting (0.8.1), and on 2026-09-25 for version-agnostic wording (0.9.1), and on 2026-10-07 for baked placements (0.10.4), and on 2026-11-01 for the Valheim 1.0 biome cache world version (0.10.8, published).
 // SPDX-License-Identifier: MIT
 
 using System;
@@ -162,7 +162,7 @@ public partial class BetterContinents
         // VerifyBiomeData regenerates for any other world version even after a successful load. That is every
         // remote client (its World is built from wire fields and never gets m_worldVersion) and a world's first
         // session, so do not read 20 MB just to throw it away.
-        if (world.m_worldVersion != Version.World.DeepNorth)
+        if (world.m_worldVersion != Version.World.CheatCleanSlate)
           return Reject(world, ref __result, null);
         var expected = BiomeCacheFingerprint.Compute(world);
         if (BiomeCacheFingerprint.Matches(path, expected, out var reason))

@@ -154,6 +154,14 @@ internal static partial class Program
     C(tailAfter != null && tailAfter.Painted.Count(p => p) == 65 && tailAfter.Painted[64 * Pitch + 3] && tailAfter.Colours[64 * Pitch + 3]![0] == 0.1f * 64,
       "the paint on the cleared side stays painted: only heights are mended");
 
+    // Valheim 1.0.30 (TerrainComp version 2) appends one double (the last snow-regrowth time) after the paint: the ground mended, that double is carried over byte for byte.
+    var snowTime = BitConverter.GetBytes(86400.5);
+    var v2 = TcData((r, c) => true, (r, c) => r == 64, trailing: snowTime);
+    var v2Cut = ZoneReset.TerrainBorder.Clear(v2, Edges.North, out int v2Cleared);
+    var v2After = v2Cut == null ? null : ReadTc(v2Cut);
+    C(v2After != null && v2Cleared == 65 && v2After.Rest.SequenceEqual(snowTime), "a 1.0.30 compiler's trailing snow time (a double after the paint) is carried over unchanged");
+    C(ZoneReset.TerrainBorder.HasEdits(v2), "and its edits are still seen after it");
+
     // Data that is not TerrainComp's is left alone, never thrown on.
     C(ZoneReset.TerrainBorder.Clear([], Edges.North, out int e1) == null && e1 == 0, "empty data");
     C(ZoneReset.TerrainBorder.Clear([1, 2, 3, 4, 5, 6, 7, 8], Edges.North, out int e2) == null && e2 == 0, "bytes that are not compressed data");

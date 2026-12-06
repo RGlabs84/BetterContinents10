@@ -220,7 +220,7 @@ internal static partial class Program
     Check(Made(null) == HighTerrainMode.Auto && Made(HighTerrainMode.On) == HighTerrainMode.On && Made(HighTerrainMode.Off) == HighTerrainMode.Off && Made(HighTerrainMode.Auto) == HighTerrainMode.Auto,
       "a new world made from the config is in the mode the config says, Auto when it says nothing");
     var madeOn = BC.BetterContinentsSettings.CreateForImport(ConfigValues.Snapshot(cfg, new Dictionary<ConfigEntryBase, object?> { [BC.ConfigEnabled] = true, [BC.ConfigHighTerrain] = HighTerrainMode.On }), lean: false);
-    Check(madeOn.EnabledForThisWorld && madeOn.Version == 12 && HighTerrain.Wanted(madeOn) && !HighTerrain.Wanted(BC.BetterContinentsSettings.CreateForImport(ConfigValues.Snapshot(cfg, new Dictionary<ConfigEntryBase, object?> { [BC.ConfigEnabled] = true }), lean: false)),
+    Check(madeOn.EnabledForThisWorld && madeOn.Version == BC.BetterContinentsSettings.MaxVersion && HighTerrain.Wanted(madeOn) && !HighTerrain.Wanted(BC.BetterContinentsSettings.CreateForImport(ConfigValues.Snapshot(cfg, new Dictionary<ConfigEntryBase, object?> { [BC.ConfigEnabled] = true }), lean: false)),
       "and it is baked in: On wants the patches for a world with no heightmap, Auto does not");
   }
 

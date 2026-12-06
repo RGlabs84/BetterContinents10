@@ -23,6 +23,9 @@ public partial class BetterContinents
   // read the biome map (WorldGeneratorPatch.IsDeepnorthPrefix), so it samples the map at (x, camera height) - the
   // map's middle rows - and a map with Deep North there gives Deep North weather at sea anywhere in that x band.
   //
+  // 0.11.0: these transpilers run AFTER Expand World Size's (Priority.Last), which divides IsAshlands' arguments by its stretch (twice: PoleFixes) and leaves IsDeepnorth's alone;
+  // on a plain stretched world the pole fixes make both calls right (PoleFixes, RewriteEnvAshlands and DeepNorthWeather.IsDeepnorth).
+  //
   // Both calls are rewritten to DeepNorthWeather.IsDeepnorth(x, y, z). It uses z on a Better Continents world with a
   // biome map, so Deep North weather at sea follows the biome map as Ashlands weather already does, and y
   // everywhere else, so every other world behaves exactly as vanilla, bug included.
@@ -35,7 +38,9 @@ public partial class BetterContinents
     internal static int UpdateEnvironmentCalls, GetBiomeCalls;
     public static int RewrittenCalls => UpdateEnvironmentCalls + GetBiomeCalls;
 
-    public static bool IsDeepnorth(float x, float y, float z) => WorldGenerator.IsDeepnorth(x, UseZ ? z : y);
+    // 0.11.0: on a plain Expand World Size world with a stretch (PoleFixes) the ring is the stretched one and the question is asked at z, the camera's real x and z divided by it.
+    public static bool IsDeepnorth(float x, float y, float z) =>
+      PoleFixes.Active ? PoleFixes.IsDeepnorthReal(x, z, PoleFixes.Stretch) : WorldGenerator.IsDeepnorth(x, UseZ ? z : y);
 
     private static readonly MethodInfo? Vanilla = AccessTools.Method(typeof(WorldGenerator), nameof(WorldGenerator.IsDeepnorth), [typeof(float), typeof(float)]);
     private static readonly MethodInfo? Helper = AccessTools.Method(typeof(DeepNorthWeather), nameof(IsDeepnorth), [typeof(float), typeof(float), typeof(float)]);
@@ -80,10 +85,11 @@ public partial class BetterContinents
   private class EnvManDeepNorthPatch
   {
     // private void EnvMan.UpdateEnvironment(long sec, BiomeSector biome) - EnvMan.cs:587.
-    [HarmonyTranspiler, HarmonyPatch("UpdateEnvironment")]
+    [HarmonyTranspiler, HarmonyPatch("UpdateEnvironment"), HarmonyPriority(Priority.Last)]
     private static IEnumerable<CodeInstruction> UpdateEnvironmentTranspiler(IEnumerable<CodeInstruction> instructions)
     {
       var code = DeepNorthWeather.Rewrite(instructions, "EnvMan.UpdateEnvironment", out var n);
+      code = PoleFixes.RewriteEnvAshlands(code, "EnvMan.UpdateEnvironment", out _);
       if (n > 0 && n != DeepNorthWeather.UpdateEnvironmentCalls)
         Log($"Deep North weather: EnvMan.UpdateEnvironment now asks IsDeepnorth with the camera's z on worlds with a biome map ({n} call).");
       DeepNorthWeather.UpdateEnvironmentCalls = n;
@@ -91,10 +97,11 @@ public partial class BetterContinents
     }
 
     // private BiomeSector EnvMan.GetBiome() - EnvMan.cs:679.
-    [HarmonyTranspiler, HarmonyPatch("GetBiome")]
+    [HarmonyTranspiler, HarmonyPatch("GetBiome"), HarmonyPriority(Priority.Last)]
     private static IEnumerable<CodeInstruction> GetBiomeTranspiler(IEnumerable<CodeInstruction> instructions)
     {
       var code = DeepNorthWeather.Rewrite(instructions, "EnvMan.GetBiome", out var n);
+      code = PoleFixes.RewriteEnvAshlands(code, "EnvMan.GetBiome", out _);
       if (n > 0 && n != DeepNorthWeather.GetBiomeCalls)
         Log($"Deep North weather: EnvMan.GetBiome now asks IsDeepnorth with the camera's z on worlds with a biome map ({n} call).");
       DeepNorthWeather.GetBiomeCalls = n;

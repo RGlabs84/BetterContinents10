@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Added by Wubarrk on 2026-10-04 for the unifying refactor and the vegetation twin guard (0.10.0), and modified on 2026-10-06 for the Forest Scale default (0.10.2) and for 16k worlds (0.10.3), and on 2026-10-07 for baked placements (0.10.4), and on 2026-10-13 for BC's own water (0.10.5), and for the forced genloc (0.10.5), and for lakes and clearing (0.10.5), and on 2026-10-26 for Upgrade World compatibility (0.10.7).
+# Added by Wubarrk on 2026-10-04 for the unifying refactor and the vegetation twin guard (0.10.0), and modified on 2026-10-06 for the Forest Scale default (0.10.2) and for 16k worlds (0.10.3), and on 2026-10-07 for baked placements (0.10.4), and on 2026-10-13 for BC's own water (0.10.5), and for the forced genloc (0.10.5), and for lakes and clearing (0.10.5), and on 2026-10-26 for Upgrade World compatibility (0.10.7), and on 2026-11-24 for the biome API and the BiomeUpgrade adapter (0.11.0).
 # SPDX-License-Identifier: MIT
 #
 # Builds the plugin (Release) and runs every offline suite against it, one after another, memory-capped and niced:
@@ -8,7 +8,8 @@
 #   export-tests      world export math, passes and the end-to-end coroutine
 #   import-tests      world import, presets, export.cfg, the Directory way
 #   livecfg-tests     live config, transfer rate, world cache, minimap
-#   ewd-tests         Expand World Data biomes (vanilla and EWD processes)
+#   ewd-tests         Expand World Data biomes (vanilla and EWD processes; the 1.73 and 1.79 bridges against the real DLLs, the bridge against made layouts, what Expand World Size looks
+#                     up, and The Wastes' biome "wastes": the legend, the sample map, the distance field, the overlay, bc upgrade, the missing-biome guard)
 #   twin-tests        the vegetation twin guard, bc_twins' scan, the PlaceVegetation tracking on the game's IL
 #   size-tests        the world's size: WorldGeometry, SetSize, the edge-of-world patches on the game's IL; the water depth patch; the lakes'
 #                     merge (LakeMerge against the game's code) and the layout group that carries it, patched for real
@@ -31,6 +32,16 @@
 #   uw-tests          Upgrade World's side (compatiblity/UW.cs): the names looked up in the real UpgradeWorld.dll 1.87, its config bound for real, its
 #                     locations_restore merge with and without Better Continents' safeguard, ClearNonPlacedLocations under its skip, the warning for
 #                     "upgrade ashlands"
+#   upgrade-tests     the biome API and the BiomeUpgrade adapter (0.11.0): the distance field against brute force, the overlay and the upgrade sidecar (codec, forward
+#                     compatibility, damage), the overlay's gate and GetBiome patch, the missing-biome guard, bc upgrade, the adapter against the real BiomeUpgrade.dll
+#   core-tests        the upgrade core's own 151 checks (tools/core-tests: the standalone BiomeUpgrade 0.1.3's Program.cs and its independent Wastes transcription, run on
+#                     Upgrade/Core: the state codec, the pin map, the planner, the wedge geometry, the grid overlay)
+#   shader-swap       the pole shader swap's patcher (tools/shader-swap): its guards on made-up programs and on a tampered copy of the game's real Water shader, and the patcher on the
+#                     game's real Water and Heightmap bundles with verify_swap (only counted ring literals differ). Needs the game's SoftRef bundles; SWAP_BIG=1 adds c4210710
+#   shader-swap-cs    the C# patcher inside the plugin (tools/shader-swap-cs): unit tests on .NET 8 and Mono, the one-time-patch cache, and its output against the Python reference
+#                     on the game's real Linux bundles and the Windows depot copy (Direct3D checksums); SWAP_BIG=1 adds the 758 MB bundle and the Mono timing
+#   compat-tests      the Valheim 1.0.30 compatibility patcher (patcher/CompatShims.cs): the two shims on the game's real 1.0.30 assemblies, then the lab's real mods (Expand World Data
+#                     1.80/1.81, Jotunn, Upgrade World, TheWastes) and the New Dawn profiles resolve against them; a game that still has the members is left alone; SetValue's semantics
 #   ews-tests         Expand World Size 1.45's bridge to Better Continents: the names its lookup holds (read from its IL) resolved in the plugin, and
 #                     what it calls (SetSize, SetStretch, the enabled flag)
 #   jere-names        (not a suite: tools/check-jere-names.sh) every name of Expand World Data, Expand World Size and Upgrade World that the source
@@ -70,7 +81,7 @@ if [ "${BC_REQUIRE_RELEASES:-}" != "0" ]; then
 fi
 logs="$(mktemp -d "${TMPDIR:-/tmp}/bc-tests-XXXXXX")"
 suites=("$@")
-[ ${#suites[@]} -eq 0 ] && suites=(golden-tests altbiome-harness export-tests import-tests livecfg-tests ewd-tests twin-tests size-tests sector-tests tile-tests zone-tests high-tests placement-tests water-tests lake-tests uw-tests ews-tests jere-names)
+[ ${#suites[@]} -eq 0 ] && suites=(golden-tests altbiome-harness export-tests import-tests livecfg-tests ewd-tests twin-tests size-tests sector-tests tile-tests zone-tests high-tests placement-tests water-tests lake-tests uw-tests upgrade-tests core-tests ews-tests jere-names shader-swap shader-swap-cs compat-tests)
 
 echo "== building the plugin"
 if ! nice -n 10 dotnet build -c Release BetterContinents.csproj > "$logs/build.log" 2>&1; then
@@ -84,7 +95,7 @@ md5sum obj/Release/net4.8/BetterContinents.dll dist/plugins/BetterContinents.dll
 failed=()
 for s in "${suites[@]}"; do
   echo "== $s"
-  if [ "$s" = jere-names ]; then run="tools/check-jere-names.sh"; else run="cd tools/$s && nice -n 10 dotnet run -c Release"; fi
+  if [ "$s" = jere-names ]; then run="tools/check-jere-names.sh"; elif [ "$s" = shader-swap ]; then run="tools/shader-swap/run_tests.sh"; elif [ "$s" = shader-swap-cs ]; then run="tools/shader-swap-cs/run_tests.sh"; else run="cd tools/$s && nice -n 10 dotnet run -c Release"; fi
   if (eval "$run" > "$logs/$s.log" 2>&1); then
     tail -n 2 "$logs/$s.log"
   else

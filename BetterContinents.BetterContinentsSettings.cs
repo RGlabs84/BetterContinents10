@@ -187,6 +187,8 @@ public partial class BetterContinents
     public bool HasAltBiomeMap => AltBiomeMap != null;
     internal ImageMapAltBiome? AltBiomeMapData => AltBiomeMap;
     public bool HasBiomeMap => BiomeMap != null;
+    // The painted biome map, for the biome API's distance fields (BiomeRegions).
+    internal ImageMapBiome? BiomeMapData => BiomeMap;
     // Before the alt-biome grid is built: says which of the map's biomes the world cannot use now (BiomeRegistry.Usable).
     internal void WarnUnusableBiomes() => BiomeMap?.WarnUnusable();
     public bool HasLocationMap => LocationMap != null;

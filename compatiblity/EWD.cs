@@ -1,4 +1,4 @@
-// Modified by Wubarrk on 2026-09-22 for Valheim 1.0.15 support (0.8.0), and on 2026-09-29 for Expand World Data biomes (0.9.3), and on 2026-10-04 for the unifying refactor (0.10.0), and on 2026-10-26 to follow the types Expand World Data 1.79 moved (0.10.7).
+// Modified by Wubarrk on 2026-09-22 for Valheim 1.0.15 support (0.8.0), and on 2026-09-29 for Expand World Data biomes (0.9.3), and on 2026-10-04 for the unifying refactor (0.10.0), and on 2026-10-26 to follow the types Expand World Data 1.79 moved (0.10.7), and on 2026-11-24 for the bridge's proof line and its warnings (0.11.0).
 
 using System;
 using System.Linq.Expressions;
@@ -41,21 +41,24 @@ public class EWD
       var type = assembly.GetType(space + "." + name);
       if (type != null) return type;
     }
+    Type?[] types;
     try
     {
-      Type? found = null;
-      foreach (var type in assembly.GetTypes())
-      {
-        if (type.Name != name || !type.IsClass || type.GetMember(member, BindingFlags.Public | BindingFlags.Static).Length == 0) continue;
-        if (found != null) return null;
-        found = type;
-      }
-      return found;
+      types = assembly.GetTypes();
     }
-    catch (ReflectionTypeLoadException)
+    catch (ReflectionTypeLoadException e)
     {
-      return null;
+      // The types that did load are still scanned (0.11.0): a type of the assembly that names a missing dependency must not hide the one that is wanted.
+      types = e.Types;
     }
+    Type? found = null;
+    foreach (var type in types)
+    {
+      if (type == null || type.Name != name || !type.IsClass || type.GetMember(member, BindingFlags.Public | BindingFlags.Static).Length == 0) continue;
+      if (found != null) return null;
+      found = type;
+    }
+    return found;
   }
 
   private static Type? FindWorldInfo(Assembly? assembly) =>
@@ -67,17 +70,43 @@ public class EWD
   public static void Run()
   {
     if (!Chainloader.PluginInfos.TryGetValue(GUID, out var info)) return;
-    Assembly = info.Instance.GetType().Assembly;
-    BindBiomeNames();
-    if (!BindSize()) return;
-    BetterContinents.Log($"\"Expand World Data\" {info.Metadata.Version} detected. Applying compatibility: {BindingSummary()}.");
+    Bind(info.Instance.GetType().Assembly, info.Metadata.Version.ToString());
   }
+
+  // Binds everything Better Continents reaches in this Expand World Data assembly, and says what it found: always one line
+  // that names the types it resolved ("bridge: ... WorldInfo = ExpandWorldData.Compatibility.WorldInfo, BiomeManager =
+  // ExpandWorldData.Biome.BiomeManager"), and, for each part that did not resolve, a warning of its own (never a silent skip).
+  // Internal for the offline tests, which bind a real Expand World Data DLL of each release, and assemblies made to look like
+  // the layouts each release has had, without BepInEx's chainloader.
+  internal static string Bind(Assembly assembly, string version)
+  {
+    Assembly = assembly;
+    BindBiomeNames();
+    var sizeBound = BindSize();
+    var line = $"\"Expand World Data\" {version} detected. Bridge: {BindingSummary()}; {ResolvedTypes()}.";
+    if (sizeBound)
+      BetterContinents.Log(line + " Applying compatibility.");
+    else
+      BetterContinents.LogWarning(line + " The world's size is NOT passed to Expand World Data.");
+    BridgeLine = line;
+    return line;
+  }
+
+  // The line Bind last wrote (for the tests and for 'bc info').
+  internal static string BridgeLine = "";
+
+  // The full names of the types the bridge resolved, "(none)" for one that did not.
+  internal static string ResolvedTypes() =>
+    $"WorldInfo = {WorldInfoType?.FullName ?? "(not found)"}, BiomeManager = {BiomeManagerType?.FullName ?? "(not found)"}";
+
+  private static Type? WorldInfoType;
+  private static Type? BiomeManagerType;
 
   // WorldInfo.Set, which tells Expand World Data the world's size. False (with a warning) when it is not found. Internal for the offline tests.
   internal static bool BindSize()
   {
     SetSize = null;
-    var type = FindWorldInfo(Assembly);
+    var type = WorldInfoType = FindWorldInfo(Assembly);
     if (type == null)
     {
       BetterContinents.LogWarning("EWD compatibility: type \"WorldInfo\" not found; skipping, so Expand World Data does not learn the world's size (Expand World Data may have changed its API).");
@@ -115,7 +144,10 @@ public class EWD
     TryGetBiomeByName = null;
     TryGetBiomeDisplayName = null;
     MinimapHeightFunc = null;
-    var manager = FindBiomeManager(Assembly);
+    var manager = BiomeManagerType = FindBiomeManager(Assembly);
+    if (manager == null)
+      BetterContinents.LogWarning("EWD compatibility: type \"BiomeManager\" not found under ExpandWorldData.Biome, ExpandWorldData or any other namespace (Expand World Data may have changed its API); "
+        + "its biome names, lava biomes and terrains are not read, so a biome map names its added biomes only where Enum.TryParse does.");
     BindBiomeData(manager);
     try
     {

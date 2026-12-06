@@ -1,0 +1,12 @@
+--- make_b_config.py.orig	2026-11-25 09:30:01.534360742 -0500
++++ make_b_config.py	2026-11-25 09:30:01.546409827 -0500
+@@ -753,7 +753,8 @@
+         ('Heatmap Scale defaults to 10 (chapter 2)', default('Heatmap Scale') == 10),
+         ('Heightmap Override All is on by default (chapter 2)', default('Heightmap Override All') is True),
+         ('Debug Reset Command is empty by default: Better Continents regenerates the zones itself (chapter 6, appendix B)', default('Debug Reset Command') == ''),
+-        ('the settings version is 12 and the keyed version 11 (chapters 2, 10)', const('Serialize.cs', 'MaxVersion') == 12 and const('Serialize.cs', 'KeyedVersion') == 11),
++        ('the settings version is 13 (0.11.0), the unified version 12 (0.10) and the keyed version 11 (chapters 2, 10, 14)',
++         const('Serialize.cs', 'MaxVersion') == 13 and const('Serialize.cs', 'UnifiedVersion') == 12 and const('Serialize.cs', 'KeyedVersion') == 11),
+         ('the twin guard radius is 1 m, the tool takes 0.1 to 5 m (chapter 10)',
+          const('VegetationTwins.cs', 'Radius') == 1 and const('VegetationTwins.cs', 'ExactRadius') == 0.1 and const('VegetationTwins.cs', 'MaxRadius') == 5),
+         ('bc_export defaults to amount=1 and the sizes are 128 to 16384 (chapter 9)',

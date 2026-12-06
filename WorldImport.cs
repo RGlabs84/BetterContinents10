@@ -609,8 +609,10 @@ public static class WorldImport
     return values;
   }
 
-  /// <summary>The settings version of a world made from an export folder: null for a new world's own (the newest), or
-  /// the version that spans the maps the way the exported world did. An export's maps span what its world's maps spanned
+  /// <summary>The settings version of a world made from an export folder: the export's own, 12 when its maps span what World Size and Edge Size
+  /// give (0.11.0: it was null, a new world's own, until settings version 13 added the ring fixes, which would change the Ashlands of a world
+  /// rebuilt from the export of a version 12 world; the maps carry the ground, the version carries the rules), or 11, the version that spans the
+  /// maps the way the exported world did. An export's maps span what its world's maps spanned
   /// (manifest.json's totalSize; <paramref name="exportTotal"/> before the manifest is written). Before 0.10 that was
   /// 21000 m whatever World Size said; since, a world's maps span its own World Size and Edge Size. So the world is a new
   /// one when the export's span is the one its World Size and Edge Size give, and otherwise a version 11 one, spanning
@@ -622,7 +624,7 @@ public static class WorldImport
     float total = exportTotal ?? JsonFloatFromFile(Path.Combine(folder, ManifestFileName), "totalSize") ?? WorldGeometry.Vanilla.TotalSize;
     var own = new WorldGeometry(values.Get(ConfigWorldSize), values.Get(ConfigEdgeSize));
     if (total == own.TotalSize)
-      return null;
+      return BetterContinentsSettings.UnifiedVersion;
     note = string.Format(CultureInfo.InvariantCulture,
       "The export's maps span {0} m, not the {1} m its World Size and Edge Size give, so the new world spans them the way the exported world did (settings version {2}).",
       total, own.TotalSize, BetterContinentsSettings.KeyedVersion);

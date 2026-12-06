@@ -1,0 +1,37 @@
+<!-- Added by Wubarrk on 2026-11-24 for the biome API and the BiomeUpgrade adapter (0.11.0). -->
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Offline checks of the new logic: the distance field behind BiomeApi.EdgeDistance (against brute force), the overlay and the upgrade sidecar (codec, forward
+     compatibility, damage), the overlay's gate and GetBiome patch, the guard against the missing-biome KeyNotFound, "bc upgrade", and the host adapter against the real
+     BiomeUpgrade.dll (state round trip, backup). Build BetterContinents.csproj (Release) first: this references its pre-ILRepack DLL in obj/, (the upgrade core is compiled into it). Run from this folder with "dotnet run -c Release". The checks that need Expand World Data's biome names (the biome "wastes") run in
+     tools/ewd-tests, mode "wastes". -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <!-- Same name as the repo's harness so BetterContinents' InternalsVisibleTo("AltBiomeHarness") applies. -->
+    <AssemblyName>AltBiomeHarness</AssemblyName>
+    <RootNamespace>UpgradeTests</RootNamespace>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NoWarn>$(NoWarn);MSB3277;CS8632;NU1701;MSB3243;CS1701;CS1702;CS0618</NoWarn>
+    <LibsTools>$(MSBuildThisFileDirectory)../../../libs-Tools/</LibsTools>
+    <BcDll>$(MSBuildThisFileDirectory)../../obj/Release/net4.8/BetterContinents.dll</BcDll>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Lib.Harmony" Version="2.3.6" />
+    <PackageReference Include="SixLabors.ImageSharp" Version="2.1.13" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="BetterContinents"><HintPath>$(BcDll)</HintPath></Reference>
+    <Reference Include="Newtonsoft.Json"><HintPath>$(LibsTools)Newtonsoft.Json.dll</HintPath></Reference>
+    <Reference Include="assembly_valheim"><HintPath>$(LibsTools)1.0/client/assembly_valheim.dll</HintPath></Reference>
+    <Reference Include="SoftReferenceableAssets"><HintPath>$(LibsTools)1.0/client/SoftReferenceableAssets.dll</HintPath></Reference>
+    <Reference Include="assembly_utils"><HintPath>$(LibsTools)1.0/client/assembly_utils.dll</HintPath></Reference>
+    <Reference Include="UnityEngine"><HintPath>$(LibsTools)1.0/client/UnityEngine.dll</HintPath></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(LibsTools)1.0/client/UnityEngine.CoreModule.dll</HintPath></Reference>
+    <Reference Include="BepInEx"><HintPath>$(LibsTools)BepInEx.dll</HintPath></Reference>
+    <Reference Include="Mono.Cecil"><HintPath>$(LibsTools)Mono.Cecil.dll</HintPath></Reference>
+  </ItemGroup>
+</Project>

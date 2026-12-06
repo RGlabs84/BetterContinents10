@@ -73,17 +73,20 @@ public class WorldSizeHelper
     // The size the group is patched for; vanilla's while it is off.
     public WorldGeometry Size { get; private set; } = WorldGeometry.Vanilla;
     public bool Patched { get; private set; }
+    // What else the patches were made for besides the size (the ring fixes of 0.11.0: their ratio); null for a group that has nothing else.
+    public object? Mode { get; private set; }
 
     internal Group(params Part[] parts) => this.parts = parts;
 
     // Off for vanilla's size, on for any other, and patched again when the size changes. False when nothing changed.
     // A part that cannot be patched (another mod changed the method first) is logged, and the others are still patched.
-    public bool Update(Harmony harmony, WorldGeometry size)
+    public bool Update(Harmony harmony, WorldGeometry size, object? mode = null)
     {
-      if (!Changes(size))
+      if (!Changes(size, mode))
         return false;
       var unpatch = Patched;
       Size = size;
+      Mode = mode;
       Patched = !size.IsVanilla;
       if (unpatch)
         foreach (var part in parts)
@@ -107,7 +110,7 @@ public class WorldSizeHelper
     }
 
     // Whether Update would switch the group: on or off, or the size it is patched for.
-    internal bool Changes(WorldGeometry size) => size.IsVanilla ? Patched : !Patched || !size.SameAs(Size);
+    internal bool Changes(WorldGeometry size, object? mode = null) => size.IsVanilla ? Patched : !Patched || !size.SameAs(Size) || !Equals(mode, Mode);
 
     // For the offline tests: the group as patched for this size, without Harmony.
     internal void Assume(WorldGeometry size)
@@ -143,9 +146,14 @@ public class WorldSizeHelper
       ScaleGlobalWaterSurface(EnvMan.instance);
   }
 
-  public static void PatchWorldSize(Harmony harmony, float worldSize, float edgeSize)
+  // ringFixes (0.11.0: a world of version 13): the Ashlands' terrain follows the layout, by `layoutRatio` (the layout's World Size over 10000, 1 when the world is not laid out).
+  public static void PatchWorldSize(Harmony harmony, float worldSize, float edgeSize, bool ringFixes = false, double layoutRatio = 1.0)
   {
-    if (WorldSize.Update(harmony, new WorldGeometry(worldSize, edgeSize)) && WorldSize.Patched)
+    ashlandsRingFixes = ringFixes;
+    ashlandsRatio = layoutRatio;
+    // The mode is part of what the patch was made for: a world that gets the fixes after one that does not (or the reverse) is patched again.
+    object? mode = ringFixes ? (object)layoutRatio : null;
+    if (WorldSize.Update(harmony, new WorldGeometry(worldSize, edgeSize), mode) && WorldSize.Patched)
       EWD.RefreshSize(WorldSize.Size.WorldRadius, WorldSize.Size.TotalRadius, 1f, 1f);
   }
 
@@ -298,8 +306,26 @@ public class WorldSizeHelper
 
   // ---- the world size -----------------------------------------------------------------------------------------------
 
-  private static IEnumerable<CodeInstruction> GetAshlandsHeightTranspiler(IEnumerable<CodeInstruction> instructions) =>
-    new Constants(instructions).Replace(10150d, WorldSize.Size.TotalRadius).Codes;
+  // GetAshlandsHeight (DG/WorldGenerator.cs:1215-1280). Its terrain is a belt round the Ashlands' ring, 1000 m either side (1222), where |x| < 7500 m (1226), and its coast ramps to the sea from
+  // 10150 m over 600 m (1228-1229): 150 m past the world's radius, 350 m inside the game's total radius.
+  // - A world made before 0.11.0 (published behaviour, bit for bit): 10150 becomes the TotalRadius, so the coast ramp starts at the rim, where GetBiomeHeight already drops the land to
+  //   -400 m (:1032), and the stock ramp is not seen; the belt and the width keep 1000 m and 7500 m whatever the layout.
+  // - A world of version 13 (RingFixes): 1000 and 7500 are the layout's distances and follow it, like the ring (ratio = World Size / 10000); 10150 becomes WorldRadius + 150, the game's own
+  //   offset from the radius where the land starts to fall away (GetBaseHeight's 10000 becomes WorldRadius too), so the coast looks as the game's does; the ramp's 150 m and 600 m are the
+  //   shore's own size (like Edge Size, they do not scale). For 10 km: 10150 (the game's). For 20 km: 20150, where the old one gave 20500 and Expand World Size (total + 150) / stretch gives 20650.
+  private static bool ashlandsRingFixes;
+  private static double ashlandsRatio = 1.0;
+
+  private static IEnumerable<CodeInstruction> GetAshlandsHeightTranspiler(IEnumerable<CodeInstruction> instructions)
+  {
+    if (!ashlandsRingFixes)
+      return new Constants(instructions).Replace(10150d, WorldSize.Size.TotalRadius).Codes;
+    return new Constants(instructions)
+      .Replace(1000d, 1000d * ashlandsRatio)
+      .Replace(7500d, 7500d * ashlandsRatio)
+      .Replace(10150d, WorldSize.Size.WorldRadius + 150d)
+      .Codes;
+  }
 
   // ---- the layout ---------------------------------------------------------------------------------------------------
 
@@ -386,7 +412,7 @@ public class WorldSizeHelper
       .Replace(5000d, Scaled(5000d))
       .Codes;
 
-  // The Ashlands' ring: past 12000 m (ashlandsMinDistance) from a centre 4000 m south (ashlandsYOffset). Read by
+  // The Ashlands' ring: past 12000 m (ashlandsMinDistance) from a centre 4000 m NORTH, (0, +4000) (ashlandsYOffset, -4000, is added to z), so the Ashlands are the south. Read by
   // IsAshlands, GetAshlandsOceanGradient, GetAshlandsHeight and CreateAshlandsGap.
   private static IEnumerable<CodeInstruction> AshlandsTranspiler(IEnumerable<CodeInstruction> instructions) =>
     new Constants(instructions)
@@ -394,7 +420,7 @@ public class WorldSizeHelper
       .ReplaceLoads(AccessTools.Field(typeof(WorldGenerator), nameof(WorldGenerator.ashlandsMinDistance)), Scaled(12000f))
       .Codes;
 
-  // The Deep North's ring: past 12000 m from a centre 4000 m north. IsDeepnorth writes both as doubles.
+  // The Deep North's ring: past 12000 m from a centre 4000 m SOUTH, (0, -4000) (4000 is added to z), so the Deep North is the north. IsDeepnorth writes both as doubles.
   private static IEnumerable<CodeInstruction> IsDeepnorthTranspiler(IEnumerable<CodeInstruction> instructions) =>
     new Constants(instructions).Replace(4000d, Scaled(4000d)).Replace(12000d, Scaled(12000d)).Codes;
 

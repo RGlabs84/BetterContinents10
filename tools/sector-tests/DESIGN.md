@@ -3,7 +3,7 @@
 # Sectors for worlds past the game's 16 km (Better Continents 0.10.3)
 
 What the game does with an object that is far from the centre of its world, what `WorldSectors.cs` does about it, why each
-piece is there, and what was measured. Game code is Valheim 1.0.17 (`libs-Tools/Decompiled_1.0.17/assembly_valheim/<Type>.cs`;
+piece is there, and what was measured. Game code is Valheim 1.0.17 (`libs-Tools/OLD/Decompiled_1.0.17/assembly_valheim/<Type>.cs`;
 the dedicated server is a different build, `libs-Tools/1.0/DECOMPILED/assembly_valheim_SERVER.decompiled.cs`: the IL of every
 method named here is the same in both, which `tools/sector-tests` checks).
 

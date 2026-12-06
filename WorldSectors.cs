@@ -276,6 +276,16 @@ internal static class WorldSectors
     }
   }
 
+  // 0.11.0: only a world that uses Better Continents has anything to say about its save's layout. A world without it (a vanilla world, New Dawn: Expand World Size's save grid of
+  // 704 zones a side numbers its chunks past the game's 64 x 64 by its own rule) belongs to the game and to Expand World Size, and is loaded as they load it: found by the lab on
+  // the real New Dawn copy, where the check below refused the world.
+  internal static void MappingLoadedOnWorld(Harmony harmony, IEnumerable<ZoneSystem.ChunkIndex> chunks)
+  {
+    if (!BetterContinents.Settings.EnabledForThisWorld)
+      return;
+    MappingLoaded(harmony, chunks);
+  }
+
   // The loaded save's chunk list (ChunkSaveMapping.Load's postfix): a chunk past the game's 64 x 64 means the world was saved
   // with the map, and it must be loaded with it, or the objects of one chunk would be filed under another.
   internal static void MappingLoaded(Harmony harmony, IEnumerable<ZoneSystem.ChunkIndex> chunks)
@@ -503,7 +513,7 @@ internal static class WorldSectors
   [HarmonyPatch(typeof(ChunkSaveMapping), nameof(ChunkSaveMapping.Load))]
   private static class MappingLoadPatch
   {
-    private static void Postfix(ChunkSaveMapping __instance) => MappingLoaded(BetterContinents.HarmonyInstance, __instance.Chunks.Keys);
+    private static void Postfix(ChunkSaveMapping __instance) => MappingLoadedOnWorld(BetterContinents.HarmonyInstance, __instance.Chunks.Keys);
   }
 
   [HarmonyPatch(typeof(ZDOMan), nameof(ZDOMan.LoadChunks))]

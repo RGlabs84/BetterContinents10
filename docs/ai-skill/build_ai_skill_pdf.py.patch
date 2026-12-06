@@ -1,0 +1,48 @@
+--- build_ai_skill_pdf.py.orig	2026-11-25 09:32:48.025241993 -0500
++++ build_ai_skill_pdf.py	2026-11-25 09:32:48.035191430 -0500
+@@ -55,7 +55,7 @@
+ 
+ TITLE = 'Better Continents map-making: a skill for AI agents'
+ AUTHOR = 'Wubarrk, with Claude (Anthropic) as the drafting agent'
+-DATE = '2026-10-26'
++DATE = '2026-11-25'
+ 
+ # ---------------------------------------------------------------------------------------------- setup
+ bp.ROOT = HERE
+@@ -67,7 +67,7 @@
+ bp.BASE_PDF = os.path.join(bp.BUILD, 'ai-skill-base.pdf')
+ bp.ZIP_NAME = 'AI-skill-source.zip'
+ bp.LIVE_SITE = 'https://github.com/RGlabs84/BetterContinents10/'
+-bp.EDITION_NAME = 'Valheim 1.0 / Better Continents 0.10.x'
++bp.EDITION_NAME = 'Valheim 1.0 / Better Continents 0.10.x and 0.11.0'
+ bp.STRUCTURE = [
+     ('about.md', 'front', []),
+     ('license.md', 'front', []),
+@@ -84,6 +84,7 @@
+     ('11-recipes.md', 'chapter', []),
+     ('12-baked-placements.md', 'chapter', []),
+     ('13-water-lakes-clearing.md', 'chapter', []),
++    ('14-upgrade-and-poles.md', 'chapter', []),   # 2026-11-25: Better Continents 0.11.0
+     ('a-tools.md', 'appendix', []),
+     ('b-config.md', 'appendix', ['b-config-reference.md']),
+     ('c-data.md', 'appendix', []),
+@@ -296,8 +297,8 @@
+     lines = [
+         (F['BodyBold'], 12, 'Written by Wubarrk, with Claude (Anthropic) as the drafting agent'),
+         (F['Body'], 10.5, 'Learned on the ProximaMaxi realm map: thirteen versions and four test worlds,'),
+-        (F['Body'], 10.5, '22 to 23 September 2026; brought up to date for 0.10 on 4, 5, 7, 9, 14 and 26 October 2026'),
+-        (F['Body'], 10, 'For Valheim 1.0 and Better Continents 0.10.x (github.com/RGlabs84/BetterContinents10)'),
++        (F['Body'], 10.5, '22 to 23 September 2026; brought up to date for 0.10 on 4, 5, 7, 9, 14 and 26 October, and for 0.11.0 on 25 November 2026'),
++        (F['Body'], 10, 'For Valheim 1.0 and Better Continents 0.10.x, with chapter 14 for 0.11.0 (github.com/RGlabs84/BetterContinents10)'),
+         (F['Body'], 10, 'For any agent, Claude, Gemini or another, at any level: one that can only talk with the human,'),
+         (F['Body'], 10, 'or one with a shell on the machine that holds the game, the mod and the toolkit'),
+     ]
+@@ -424,7 +425,7 @@
+         '/Author': AUTHOR,
+         '/Subject': 'How to author Better Continents 0.10.x image maps for Valheim 1.0, prove them with the '
+                     'workspace checkers, export and import real worlds, validate a built world, and bake buildings '
+-                    'and write town files (placements.bcp), and author for the water, lakes and clearing; written for AI '
++                    'and write town files (placements.bcp), and author for the water, lakes and clearing, and upgrade a world with the 0.11.0 upgrade core; written for AI '
+                     'agents (GPL-3.0)',
+         '/Keywords': 'Valheim, Better Continents, world generation, heightmap, biome map, alt biomes, locations, '
+                      'export, import, biome precision, world size, baked placements, placements.bcp, bc_bake, town compiler, '

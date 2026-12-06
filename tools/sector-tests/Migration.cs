@@ -571,6 +571,7 @@ internal static partial class Program
     var other = new Harmony("sector-tests.other");
     var decide = typeof(ZDOMan).GetMethod("DecideChunkSize", Any)!;
     var hadHarmony = GetStatic<Harmony>(typeof(BC), "HarmonyInstance");
+    BC.BetterContinentsSettings? savedBcSettings = null;
     try
     {
       ZNet.m_loadError = false;
@@ -671,6 +672,7 @@ internal static partial class Program
     var chunksPatch = typeof(WorldSectors).GetNestedType("LoadChunksPatch", all)!;
     var attributes = new Harmony("sector-tests.attributes");
     var hadHarmony = GetStatic<Harmony>(typeof(BC), "HarmonyInstance");
+    BC.BetterContinentsSettings? savedBcSettings = null;
     try
     {
       attributes.CreateClassProcessor(mappingPatch).Patch();
@@ -684,6 +686,8 @@ internal static partial class Program
       WorldSectors.ModeOverride = WideSectorsMode.Auto;
       WorldSectors.SessionStarts(hosted: true);
       WorldSectors.Update(harmony, new BC.BetterContinentsSettings(), none);
+      savedBcSettings = BC.Settings;
+      BC.Settings = new BC.BetterContinentsSettings { EnabledForThisWorld = true };   // the postfix looks only at a world that uses Better Continents (0.11.0)
       var list = new ChunkSaveMapping();
       list.CreateOrUpdate(new ZoneSystem.ChunkIndex(5 | 7 << 8, 0));
       mappingPatch.GetMethod("Postfix", all)!.Invoke(null, [list]);
@@ -707,6 +711,8 @@ internal static partial class Program
       }
       finally
       {
+      if (savedBcSettings != null)
+        BC.Settings = savedBcSettings;
         fake.Close();
         SetStatic(typeof(ZNet), "m_world", null);
       }

@@ -274,26 +274,47 @@ internal static class BakeCapture
   // ------------------------------------------------------------------------------------------------ the game's ZDO
 
   // A ZDO, whole: every typed value but the game's session-only ones (a save would not keep those either), its flags and its
-  // rotation as it stores it. ZDOExtraData.GetData hands out copies, so nothing here aliases the live object.
+  // rotation as it stores it. ZDOExtraData.GetData hands out copies, so nothing here aliases the live object. (Since Valheim 1.0.30 they are FastIterableKeyValues, which have no enumerator: read by Count and index.)
   internal static PieceCopy CopyOf(ZDO zdo, string prefabName)
   {
     ZDOExtraData.GetData(zdo.m_uid, out var floats, out var vec3s, out var quats, out var ints, out var longs, out var strings, out var bytes, out _);
     var session = ZDOExtraData.s_sessionOnly;
     var values = new List<ZdoValue>(floats.Count + vec3s.Count + quats.Count + ints.Count + longs.Count + strings.Count + bytes.Count);
-    foreach (var p in floats)
+    for (int ifloats = 0; ifloats < floats.Count; ifloats++)
+    {
+      var p = floats[ifloats];
       if (!session.Contains(p.Key)) values.Add(ZdoValue.OfFloat(p.Key, p.Value));
-    foreach (var p in vec3s)
+    }
+    for (int ivec3s = 0; ivec3s < vec3s.Count; ivec3s++)
+    {
+      var p = vec3s[ivec3s];
       if (!session.Contains(p.Key)) values.Add(ZdoValue.OfVec3(p.Key, p.Value.x, p.Value.y, p.Value.z));
-    foreach (var p in quats)
+    }
+    for (int iquats = 0; iquats < quats.Count; iquats++)
+    {
+      var p = quats[iquats];
       if (!session.Contains(p.Key)) values.Add(ZdoValue.OfQuat(p.Key, p.Value.x, p.Value.y, p.Value.z, p.Value.w));
-    foreach (var p in ints)
+    }
+    for (int iints = 0; iints < ints.Count; iints++)
+    {
+      var p = ints[iints];
       if (!session.Contains(p.Key)) values.Add(ZdoValue.OfInt(p.Key, p.Value));
-    foreach (var p in longs)
+    }
+    for (int ilongs = 0; ilongs < longs.Count; ilongs++)
+    {
+      var p = longs[ilongs];
       if (!session.Contains(p.Key)) values.Add(ZdoValue.OfLong(p.Key, p.Value));
-    foreach (var p in strings)
+    }
+    for (int istrings = 0; istrings < strings.Count; istrings++)
+    {
+      var p = strings[istrings];
       if (!session.Contains(p.Key)) values.Add(ZdoValue.OfString(p.Key, p.Value ?? ""));
-    foreach (var p in bytes)
+    }
+    for (int ibytes = 0; ibytes < bytes.Count; ibytes++)
+    {
+      var p = bytes[ibytes];
       if (!session.Contains(p.Key)) values.Add(ZdoValue.OfBytes(p.Key, p.Value ?? []));
+    }
     values.Sort(BakeValues.Compare);
     var position = zdo.GetPosition();
     var rotation = zdo.m_rotation;
@@ -412,17 +433,27 @@ internal static class BakeMath
     return 2.0 * Math.Acos(Math.Min(1.0, dot)) * 180.0 / Math.PI;
   }
 
-  // What the game's save does to a ZDO's rotation (ZDO.Save, ZPackage.WriteSmallRotation and ReadSmallRotation): angles are cut
-  // to whole half degrees, and a rotation within half a degree of none is not written at all. A world that was saved and loaded
-  // holds this, not what the piece had in memory.
+  // What the game's save does to a ZDO's rotation (ZDO.Save, ZPackage.WriteSmallRotation and ReadSmallRotation): angles are rounded to the nearest half degree (Valheim 1.0.30:
+  // Utils.QuantizeHalfDegrees, Mathf.Round to even, modulo 720; 1.0.21 cut them to the half degree below), and a rotation that is none at that precision is not written at all.
+  // A world that was saved and loaded holds this, not what the piece had in memory.
   internal static (float X, float Y, float Z) RotationAfterSave(float x, float y, float z)
   {
-    if ((int)Math.Abs(x * 2f) < 1 && (int)Math.Abs(y * 2f) < 1 && (int)Math.Abs(z * 2f) < 1)
+    uint nx = QuantizeHalfDegrees(x), ny = QuantizeHalfDegrees(y), nz = QuantizeHalfDegrees(z);
+    if (nx == 0 && ny == 0 && nz == 0)
       return (0f, 0f, 0f);
-    uint nx = (uint)(x * 2f), ny = (uint)(y * 2f), nz = (uint)(z * 2f);
-    if ((nx <= 1 || nx >= 719) && (nz <= 1 || nz >= 719))
+    if (nx == 0 && nz == 0)
       return (0f, (float)(ny & 0x7FFFu) * 0.5f, 0f);
     return ((nx & 0x3FFu) * 0.5f, (ny & 0x3FFu) * 0.5f, (nz & 0x3FFu) * 0.5f);
+  }
+
+  // Utils.QuantizeHalfDegrees (assembly_utils, new in Valheim 1.0.30): round(degrees * 2) to even, modulo 720, never negative.
+  internal static uint QuantizeHalfDegrees(float degrees)
+  {
+    int n = (int)Math.Round((double)(degrees * 2f), MidpointRounding.ToEven);
+    n %= 720;
+    if (n < 0)
+      n += 720;
+    return (uint)n;
   }
 
   // The distance within which a ZDO is "the same place" as a journal's piece (10.8): 1 cm.
@@ -445,7 +476,7 @@ internal static class BakeMath
     var saved = RotationAfterSave(copy.RotX, copy.RotY, copy.RotZ);
     if (AngleBetween(EulerToQuaternion(saved.X, saved.Y, saved.Z), there) <= PlaceDegrees)
       return true;
-    // The save cuts an angle to the half degree below it, so an angle that is 45 less a little noise (44.9995) is saved as 44.5. A piece an unbake
+    // (1.0.21 cut an angle to the half degree below it, so 44.9995 was saved as 44.5; 1.0.30 rounds, so it is 45, but the noise is still taken off.) A piece an unbake
     // would make has angles of that kind (a full rotation is kept to 16 bits a component: about two thousandths of a degree), and the object that
     // is it may be the one a bake took the record of, whose angle is 45 itself: the angles are looked at again without the noise (to 0.01).
     var clean = RotationAfterSave(Denoise(copy.RotX), Denoise(copy.RotY), Denoise(copy.RotZ));

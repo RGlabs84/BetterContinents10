@@ -1,4 +1,4 @@
-// Added by Wubarrk on 2026-10-04 for the unifying refactor (0.10.0), and modified on 2026-10-06 for 16k worlds (0.10.3), and on 2026-10-07 for baked placements (0.10.4), and on 2026-10-26 for Upgrade World compatibility (0.10.7).
+// Added by Wubarrk on 2026-10-04 for the unifying refactor (0.10.0), and modified on 2026-10-06 for 16k worlds (0.10.3), and on 2026-10-07 for baked placements (0.10.4), and on 2026-10-26 for Upgrade World compatibility (0.10.7), and on 2026-11-24 for the biome-change warning (0.11.0).
 // SPDX-License-Identifier: MIT
 
 using System;
@@ -84,8 +84,21 @@ internal static class ZoneRegen
         + "Empty that setting to use them.");
       return;
     }
+    if (WarnsOfBiomeChange(filter))
+      output(BiomeChangeWarning);
     start(filter);
   }
+
+  /// <summary>What "bc regen" says when it may re-terrain land that players explored because the biome there changed (0.11.0): the request names a biome Expand World Data adds (a
+  /// biome mod's, such as The Wastes), or the world holds an upgrade overlay. Said with the dry run too, before anything starts.</summary>
+  internal const string BiomeChangeWarning =
+    "bc regen: a biome change re-terrains explored land. Every zone this resets generates again with the biome, ground, trees and creatures the settings give now, so ground players have seen "
+    + "can change (hills, water, vegetation, the biome's weather and spawns) wherever the biome there is not what it was when the zone was made. The protections of every regen stay: zones within "
+    + "one zone of something a player built or worked on, tombstones, players, and a location that is kept whole are not reset. An upgraded world's pin (BiomeUpgrade) keeps its zones' biome "
+    + "as it was. Back the world up first; 'bc regen dry ...' counts the zones and changes nothing.";
+
+  internal static bool WarnsOfBiomeChange(RegenFilter? filter) =>
+    BiomeOverlayStore.Active || (filter != null && (filter.Biomes & BiomeRegistry.Extra) != Heightmap.Biome.None);
 
   internal sealed class Job(Action<string> output)
   {

@@ -290,6 +290,60 @@ internal static partial class Program
       Check(SeaField.Current == null && !plain.Pending && !plain.Building && plain.State.StartsWith("off"),
         $"a refresh for a world that is no candidate drops the field and builds none ({plain.State})");
 
+      // A machine with no screen (a dedicated server, -batchmode -nographics) builds no sea field for a plain stretched world: the pole fixes ask the game's own function for the felt
+      // waves, and nothing is drawn. The lab's server built one (calm half) because ZNet did not exist yet when the world loaded, and the test then took the server for a client.
+      {
+        var oldNo = PoleFixes.NoGraphics; var oldDed = PoleFixes.DedicatedServer;
+        try
+        {
+          PoleFixes.Set(true, 2f);
+          BC.Settings = World(enabled: false);
+          PoleFixes.NoGraphics = () => false; PoleFixes.DedicatedServer = () => false;
+          SeaPatches.Refresh();
+          Check(PoleFixes.SeaWanted && SeaPatches.Candidate(BC.Settings) && SeaPatches.Snapshot.Pending, "a client of a stretched world (pole fixes on) asks for the sea field for the shader's circles");
+          PoleFixes.NoGraphics = () => true;
+          SeaPatches.Refresh();
+          Check(!PoleFixes.SeaWanted && !SeaPatches.Snapshot.Pending && SeaField.Current == null && SeaPatches.Snapshot.State.StartsWith("off"),
+            $"with no graphics device (ZNet not there yet, as at a dedicated server's world load) the same world asks for none ({SeaPatches.Snapshot.State})");
+          SeaPatches.Tick();
+          Check(!SeaPatches.Snapshot.Pending && !SeaPatches.Snapshot.Building && SeaField.Current == null, "and a tick builds nothing");
+          PoleFixes.NoGraphics = () => false; PoleFixes.DedicatedServer = () => true;
+          SeaPatches.Refresh();
+          Check(!PoleFixes.SeaWanted && !SeaPatches.Snapshot.Pending, "a dedicated server (ZNet there) asks for none either");
+          // A BC world on a server still gets the calm half: it decides the felt waves there.
+          PoleFixes.Set(false, 1f);
+          BC.Settings = World(12, 2000f, 100f);
+          SeaPatches.Refresh();
+          Check(SeaPatches.FeltCandidate(BC.Settings) && SeaPatches.NeededHere(BC.Settings) && SeaPatches.Snapshot.Pending, "a Better Continents world on a server keeps its calm half (it decides the felt waves)");
+          // The swap does nothing at all without a graphics device: no patch, no cache, one line in the log.
+          PoleFixes.NoGraphics = () => true; PoleFixes.DedicatedServer = () => false;
+          PoleShaderSwap.WantedOverride = () => true; PoleShaderSwap.ResetForTest();
+          int mark0 = CapturingLogHandler.Mark();
+          PoleShaderSwap.Tick(); PoleShaderSwap.Tick(); PoleShaderSwap.Tick();
+          var said = CapturingLogHandler.Since(mark0).Where(l => l.Contains("no graphics device")).ToList();
+          Check(said.Count == 1 && said[0].Contains("Pole shader swap: no graphics device (dedicated server); skipped") && PoleShaderSwap.State == "no graphics device"
+                && PoleShaderCache.StateFor(2) == PoleShaderCache.Phase.Idle,
+            "the pole shader swap without a graphics device: one Info line, no patch started, no cache");
+          PoleShaderSwap.ResetForTest();
+          PoleShaderSwap.WantedOverride = () => false;
+          mark0 = CapturingLogHandler.Mark();
+          PoleShaderSwap.Tick();
+          Check(!CapturingLogHandler.Since(mark0).Any(l => l.Contains("no graphics device")), "and it says nothing when the swap is off");
+        }
+        catch (Exception e)
+        {
+          Check(false, "the no-graphics block threw " + e.GetType().FullName + ": " + e.Message + " at " + (e.StackTrace ?? "").Split('\n').FirstOrDefault());
+        }
+        finally
+        {
+          PoleShaderSwap.WantedOverride = null; PoleShaderSwap.ResetForTest();
+          PoleFixes.NoGraphics = oldNo; PoleFixes.DedicatedServer = oldDed;
+          PoleFixes.Set(false, 1f);
+          BC.Settings = World();
+          SeaPatches.Refresh();
+        }
+      }
+
       // A small candidate: Refresh asks, Start builds on a worker.
       var small = World(12, 2000f, 100f);
       BC.Settings = small;

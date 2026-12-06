@@ -189,7 +189,22 @@ internal static partial class Program
     // setting to run it: every other place goes through those methods.
     var readers = new List<string>();
     var field = typeof(BC).GetField("ConfigDebugResetCommand")!;
-    foreach (var type in typeof(BC).Assembly.GetTypes())
+    // Read the way the game's mods read it: the types that load. Since 0.11.0 the upgrade core is part of this assembly, so no type names a missing assembly and every type loads (a
+    // GetTypes() that throws would have stopped Better Continents' own PatchAll, the failure the lab met in Better Worlds); the catch is kept as the safe way to read them anyway.
+    Type[] bcTypes;
+    var failed = new List<string>();
+    try
+    {
+      bcTypes = typeof(BC).Assembly.GetTypes();
+    }
+    catch (ReflectionTypeLoadException e)
+    {
+      bcTypes = [.. e.Types.Where(t => t != null)];
+      failed = [.. e.LoaderExceptions.Select(x => x?.Message ?? "")];
+    }
+    C(failed.Count == 0 && bcTypes.Length > 0 && bcTypes.Any(t => t.FullName == "BiomeUpgrade.Game.Api"),
+      $"every one of BC's {bcTypes.Length} types loads ({failed.Count} loader exception(s)), the upgrade core's public Api among them");
+    foreach (var type in bcTypes)
       foreach (var method in type.GetMethods(AnyDeclared).Cast<MethodBase>().Concat(type.GetConstructors(AnyDeclared)))
       {
         try
@@ -362,7 +377,11 @@ internal static partial class Program
     var save = typeof(TerrainComp).GetMethod("Save", Any)!;
     var written = CallSequence(save, typeof(ZPackage), "Write");
     var expectedWrite = new[] { "Int32", "Int32", "Vector3", "Single", "Int32", "Boolean", "Single", "Single", "Int32", "Boolean", "Single", "Single", "Single", "Single" };
-    C(written.SequenceEqual(expectedWrite), "TerrainComp.Save writes: version, operations, point, radius, count, [edited, level, smooth], count, [painted, r, g, b, a]: " + string.Join(" ", written));
+    // Valheim 1.0.30 (TerrainComp version 2) writes one more value after the paint, the double of the last snow-regrowth time; 1.0.21 wrote nothing. Either is the order ZoneReset reads;
+    // what follows the paint is carried over (see the tail tests in Program.Ground.cs).
+    var tail = written.Skip(expectedWrite.Length).ToArray();
+    C(written.Take(expectedWrite.Length).SequenceEqual(expectedWrite) && (tail.Length == 0 || tail.SequenceEqual(new[] { "Double" })),
+      "TerrainComp.Save writes: version, operations, point, radius, count, [edited, level, smooth], count, [painted, r, g, b, a] (1.0.30: then a double): " + string.Join(" ", written));
     var load = typeof(TerrainComp).GetMethod("Load", Any)!;
     var read = CallSequence(load, typeof(ZPackage), "Read");
     var expectedRead = new[] { "ReadInt", "ReadInt", "ReadVector3", "ReadSingle", "ReadInt", "ReadBool", "ReadSingle", "ReadSingle", "ReadInt", "ReadBool", "ReadSingle", "ReadSingle", "ReadSingle", "ReadSingle" };

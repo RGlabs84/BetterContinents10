@@ -285,15 +285,20 @@ internal static class Program
   {
     Section("config section numbering");
     // ConfigHelpers numbers groups in declaration order; the Export group must come tenth (09), after AltBiomes (08), the baked
-    // placements group eleventh (10), BC's own water twelfth (11) and the lakes thirteenth (12): sections only ever go last.
+    // placements group eleventh (10), BC's own water twelfth (11), the lakes thirteenth (12) and the upgrade core's settings fourteenth (13): sections only ever go last.
     // Every setting is declared in SettingsSchema (since the unifying refactor), group by group in file order.
     var groups = SettingsSchema.Groups.Select(g => g.Name).ToList();
-    C(groups.Count == 13 && groups[8] == "BetterContinents.AltBiomes" && groups[9] == "BetterContinents.Export" && groups[10] == "BetterContinents.BakedPlacements"
+    C(groups.Count == 14 && groups[13] == "BetterContinents.BiomeUpgrade" && groups[8] == "BetterContinents.AltBiomes" && groups[9] == "BetterContinents.Export" && groups[10] == "BetterContinents.BakedPlacements"
       && groups[11] == "BetterContinents.Water" && groups[12] == "BetterContinents.Lakes",
-      $"Awake declares 13 groups, the lakes last: {string.Join(", ", groups.Select((g, i) => $"{i:00} {g}"))}");
+      $"Awake declares 14 groups, the upgrade core's last: {string.Join(", ", groups.Select((g, i) => $"{i:00} {g}"))}");
     var lakeGroup = SettingsSchema.Groups[12];
     C(lakeGroup.Settings.Select(x => x.Key).SequenceEqual(["Lake Depth Scale", "Lake Build Range", "Lake Build Budget", "Lake Sound", "Lakes On Map"]) && lakeGroup.Settings.All(x => x.Section == "12 BetterContinents.Lakes"),
       "the lakes section 12 holds Lake Depth Scale, Lake Build Range, Lake Build Budget, Lake Sound and Lakes On Map");
+    var upgradeGroup = SettingsSchema.Groups[13];
+    C(upgradeGroup.Settings.Select(x => x.Key).SequenceEqual(["Verbose Log", "Built-in Wastes Rule", "Fit Location Windows To The World Radius", "Fix Poles On Stretched Worlds", "Pole Shader Swap (experimental)"])
+      && upgradeGroup.Settings.All(x => x.Scope == SettingScope.Live && !x.ReadsIntoSettings && x.ConsoleGroup == null) && !SettingsSchema.UpgradeVerbose.Default && SettingsSchema.UpgradeBuiltinWastes.Default
+      && SettingsSchema.UpgradeFitLocations.Default && SettingsSchema.FixPoles.Default && !SettingsSchema.PoleShaderSwapSwitch.Default,
+      "section 13 holds Verbose Log (off), Built-in Wastes Rule (on), Fit Location Windows To The World Radius (on), Fix Poles On Stretched Worlds (on) and Pole Shader Swap (experimental) (off); all live, part of no world's settings");
     C(SettingsSchema.LakeDepthScale.Scope == SettingScope.World && SettingsSchema.LakeDepthScale.ReadsIntoSettings && SettingsSchema.LakeDepthScale.Default == 0.5f && SettingsSchema.LakeDepthScale.Limits == (0f, 3f)
       && SettingsSchema.LakeDepthScale.ConsoleGroup == null,
       "Lake Depth Scale is the one world setting of it (0.5, 0 to 3); a running world's is changed by bc_lake depth, not by a bc console group (that would regenerate the zones)");

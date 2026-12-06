@@ -503,8 +503,8 @@ internal static partial class Program
       var cfull = BC.BetterContinentsSettings.CreateForImport(values, lean: false);
       var leanForest = Map<ImageMapFloat>(clean, "forestmap.png");
       var fullForest = Map<ImageMapFloat>(cfull, "forestmap.png");
-      C(clean.Version == 12 && clean.CompactMaps && leanForest.Compact && Decoded(leanForest) == 0 && Decoded(fullForest) == 0 && Decoded(Map<ImageMapPaint>(clean, "paintmap.png")) == 0,
-        "compact: both builds of a version 12 world hold the forest and paint maps compressed, with no tile decoded");
+      C(clean.Version == BC.BetterContinentsSettings.MaxVersion && clean.CompactMaps && leanForest.Compact && Decoded(leanForest) == 0 && Decoded(fullForest) == 0 && Decoded(Map<ImageMapPaint>(clean, "paintmap.png")) == 0,
+        "compact: both builds of a new (newest version) world hold the forest and paint maps compressed, with no tile decoded");
       float sample = fullForest.GetValue(0.3f, 0.7f);
       C(Decoded(fullForest) > 0 && leanForest.GetValue(0.3f, 0.7f) == sample && sample == Map<ImageMapFloat>(full, "forestmap.png").GetValue(0.3f, 0.7f),
         "compact: a map read decodes the tiles it reads, and every build reads the same");
@@ -776,8 +776,8 @@ internal static partial class Program
     C(s.HeightmapAmount == 1f && s.SeaLevel == 0.5f && s.HasHeightMap && s.HasBiomeMap && s.AltBiomes?.Mode == BC.AltBiomeMode.PlantedOnly,
       "built from the export's own settings lines (the default amount 1, sea level 0.5, PlantedOnly) before export.cfg exists");
     C(BC.ConfigSelectedPreset.Value == "Disabled", "the export does not select its preset: it only appears in the New World list");
-    C(s.Version == BC.BetterContinentsSettings.MaxVersion && s.MapsSpanWorldSize,
-      $"its maps span 21000 m, which World Size 10000 and Edge Size 500 give, so the preset is a new world's, version 12 ({s.Version})");
+    C(s.Version == BC.BetterContinentsSettings.UnifiedVersion && s.MapsSpanWorldSize,
+      $"its maps span 21000 m, which World Size 10000 and Edge Size 500 give, so the preset is the export's own version, 12 ({s.Version})");
     Drain(job, "TextPass", config);
     var readme = File.ReadAllText(Path.Combine(dir, "README.txt"));
     var header = File.ReadLines(Path.Combine(dir, "export.cfg")).TakeWhile(l => l.StartsWith("##")).ToList();
@@ -811,13 +811,13 @@ internal static partial class Program
   {
     Section("the settings version of a new world (0.10: its maps span its World Size and Edge Size)");
     var live = ConfigValues.Snapshot(cfg, []);
-    C(BC.BetterContinentsSettings.NewWorldVersion(live, overridable: true) == 12 && BC.BetterContinentsSettings.NewWorldVersion(live, overridable: false) == 12,
-      "a world made From Config, or from a folder that is not an export: version 12");
+    C(BC.BetterContinentsSettings.NewWorldVersion(live, overridable: true) == 13 && BC.BetterContinentsSettings.NewWorldVersion(live, overridable: false) == 13,
+      "a world made From Config, or from a folder that is not an export: version 13 (0.11.0: the newest)");
     BC.ConfigOverrideVersion.Value = "11";
-    C(BC.BetterContinentsSettings.NewWorldVersion(live, overridable: true) == 11 && BC.BetterContinentsSettings.NewWorldVersion(live, overridable: false) == 12,
+    C(BC.BetterContinentsSettings.NewWorldVersion(live, overridable: true) == 11 && BC.BetterContinentsSettings.NewWorldVersion(live, overridable: false) == 13,
       "Override version 11: a From Config world is made, and saved, as version 11; an import's preset ignores it, as before");
     BC.ConfigOverrideVersion.Value = "6";
-    C(BC.BetterContinentsSettings.NewWorldVersion(live, overridable: true) == 12, "Override version 6 (an old layout) does not make the new world an old one in play");
+    C(BC.BetterContinentsSettings.NewWorldVersion(live, overridable: true) == 13, "Override version 6 (an old layout) does not make the new world an old one in play");
     BC.ConfigOverrideVersion.Value = "";
 
     // The version a world is saved with: its own, and never below the keyed format.
@@ -877,17 +877,17 @@ internal static partial class Program
     var older16k = Export("0.9 export of a World Size 15850 world", 15850f, 500f, "21000");
     var resizedPast = Export("0.10.2 export of a world later resized", 15850f, 500f, f(2f * (10000f + 500f)));
     C(VersionOf(old) == 11, "an export whose maps span 21000 m while its World Size gives 41000 m (made before 0.10): version 11, as the world it came from");
-    C(VersionOf(fresh) == null, "an export whose maps span the 41000 m its World Size gives (a version 12 world's): a new world's version");
-    C(VersionOf(odd) == null, "the same for an odd size, float for float");
-    C(VersionOf(plain) == null, "a vanilla-size world's: a new world's version (both span 21000 m)");
+    C(VersionOf(fresh) == 12, "an export whose maps span the 41000 m its World Size gives (a version 12 world's): version 12, the export's own (0.11.0: not a new world's 13, so the Ashlands do not change)");
+    C(VersionOf(odd) == 12, "the same for an odd size, float for float");
+    C(VersionOf(plain) == 12, "a vanilla-size world's: version 12 (both span 21000 m)");
     C(VersionOf(unfinished) == 11, "an export with no manifest.json (it did not finish), World Size 20000: taken to span 21000 m, version 11");
-    C(VersionOf(unfinished, exportTotal: 41000f) == null, "unless the export itself says its span (its own preset, made before manifest.json is written)");
+    C(VersionOf(unfinished, exportTotal: 41000f) == 12, "unless the export itself says its span (its own preset, made before manifest.json is written)");
     C(VersionOf(ews) == 11, "an Expand World Size world's (maps 61000 m, World Size 10000): version 11, as before; Expand World Size sets the size where it is installed");
-    C(VersionOf(edgeOfLimit) == null && VersionOf(pastLimit) == null && VersionOf(farPast) == null && VersionOf(oddPast) == null,
-      "16k exports of worlds at, just past and far past 16 km (maps spanning 2 x (World Size + Edge Size)): a new world's version 12, float for float");
+    C(VersionOf(edgeOfLimit) == 12 && VersionOf(pastLimit) == 12 && VersionOf(farPast) == 12 && VersionOf(oddPast) == 12,
+      "16k exports of worlds at, just past and far past 16 km (maps spanning 2 x (World Size + Edge Size)): version 12 (the export's own), float for float");
     C(VersionOf(older16k) == 11 && VersionOf(resizedPast) == 11,
       "a World Size 15850 world whose maps span 21000 m (a 0.9.x world, or one resized since): version 11, as the world it came from");
-    C(VersionOf(edgeOfLimit, exportTotal: 32700f) == null && VersionOf(older16k, exportTotal: 21000f) == 11 && VersionOf(Export("16k, no manifest", 15850f, 500f, null), exportTotal: 32700f) == null,
+    C(VersionOf(edgeOfLimit, exportTotal: 32700f) == 12 && VersionOf(older16k, exportTotal: 21000f) == 11 && VersionOf(Export("16k, no manifest", 15850f, 500f, null), exportTotal: 32700f) == 12,
       "the version the export's own preset gets, before manifest.json is written (the export passes the span it sampled): the same");
     var plan = WorldImport.MakePlan(old);
     C(plan.Notes.Any(n => n.Contains("span 21000 m, not the 41000 m")), "the plan says why");
@@ -907,7 +907,7 @@ internal static partial class Program
     C(values!.SettingsVersion == 11 && fromDirectory.Version == 11 && !fromDirectory.MapsSpanWorldSize,
       "Directory set to the 0.9 export: the new world is a version 11 one");
     BC.ConfigMapSourceDir.Value = fresh;
-    C(WorldImport.DirectoryValues()!.SettingsVersion == null, "Directory set to the 0.10 export: a new world's version");
+    C(WorldImport.DirectoryValues()!.SettingsVersion == 12, "Directory set to the 0.10 export: version 12, the export's own");
     C(WorldImport.DirectoryValues()!.FromExport, "and the values are an export's");
     BC.ConfigMapSourceDir.Value = "";
 
@@ -935,7 +935,7 @@ internal static partial class Program
     var fromHand = BC.BetterContinentsSettings.CreateForImport(handValues, lean: false);
     C(fromExport.Version == 12 && !fromExport.ExactLocationPins && fromExport.GetAllSpawns("PinA").SequenceEqual([new Vector2(31f / 32f, 31f / 32f)]),
       $"a new world from a 0.10 export: its pin where the export wrote it, at the pixel's corner (31/32) ({string.Join(" ", fromExport.GetAllSpawns("PinA"))})");
-    C(fromHand.Version == 12 && fromHand.ExactLocationPins && fromHand.GetAllSpawns("PinA").SequenceEqual([new Vector2(1f, 1f)]),
+    C(fromHand.Version == 13 && fromHand.ExactLocationPins && fromHand.GetAllSpawns("PinA").SequenceEqual([new Vector2(1f, 1f)]),
       $"a new world from hand-made maps: exactly on its pixel, the map's corner (31/31) ({string.Join(" ", fromHand.GetAllSpawns("PinA"))})");
     var olderHand = BC.BetterContinentsSettings.CreateForImport(handValues.ForExport(11), lean: false);
     C(olderHand.Version == 11 && !olderHand.ExactLocationPins, "a version 11 world: at the corner, as always");
@@ -948,8 +948,8 @@ internal static partial class Program
     Section("a new world From Config, and a heightmap that records the settings it was made for");
     BC.ConfigMapSourceDir.Value = "";
     var fromConfig = BC.BetterContinentsSettings.Create();
-    C(fromConfig.EnabledForThisWorld == BC.ConfigEnabled.Value && fromConfig.Version == 12 && fromConfig.HeightmapAmount == BC.ConfigHeightmapAmount.Value,
-      "Create (From Config) builds the settings from the config, at version 12, and patches nothing (it runs offline)");
+    C(fromConfig.EnabledForThisWorld == BC.ConfigEnabled.Value && fromConfig.Version == 13 && fromConfig.HeightmapAmount == BC.ConfigHeightmapAmount.Value,
+      "Create (From Config) builds the settings from the config, at version 13 (0.11.0: the newest), and patches nothing (it runs offline)");
     var off = BC.BetterContinentsSettings.Disabled();
     C(!off.EnabledForThisWorld && off.Version == 0, "Disabled: Better Continents off");
 
@@ -1105,7 +1105,7 @@ internal static partial class Program
     BC.ConfigCompactMaps.Value = CompactMapsMode.Auto;
     Strip("forestmap.png", 8192);
     var edge = BC.BetterContinentsSettings.Create();
-    C(!edge.CompactMaps && edge.Version == 12, "8192 px across: as the setting says (pictures)");
+    C(!edge.CompactMaps && edge.Version == 13, "8192 px across: as the setting says (pictures)");
     Strip("forestmap.png", 8193);
     lock (LogHandler.Lines) LogHandler.Lines.Clear();
     var over = BC.BetterContinentsSettings.Create();

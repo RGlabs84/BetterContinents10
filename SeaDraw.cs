@@ -474,7 +474,7 @@ internal static class SeaDraw
   // the first one on that material (Own Water turned off and on in the game, found by the lakes' tiles) gives it up, and the surface is drawn without its waves while boats
   // still feel them. Every zone water that BC swaps (a lake's tile too: it is swapped as a zone's or as a far sea's, by whichever loop meets its renderer first, so the
   // far flag does not say) has the global wind; the far sea (_IsLod 1) does not use it.
-  private static void KeepWind(Material material)
+  internal static void KeepWind(Material material)
   {
     if (material.HasProperty(Ids.IsLod) && material.GetFloat(Ids.IsLod) < 0.5f)
       material.SetFloat(Ids.UseGlobalWind, 1f);
@@ -512,7 +512,7 @@ internal static class SeaDraw
 
   // ---- the values a material holds across the shader change -----------------------------------------------------------
 
-  private sealed class Held
+  internal sealed class Held
   {
     public readonly List<(int Id, float Value)> Floats = [];
     public readonly List<(int Id, Vector4 Value)> Vectors = [];
@@ -521,7 +521,7 @@ internal static class SeaDraw
   }
 
   // The properties of the shader being left, and the zone's depth array, as the material holds them.
-  private static Held Capture(Material material)
+  internal static Held Capture(Material material)
   {
     var held = new Held();
     var shader = material.shader;
@@ -550,7 +550,7 @@ internal static class SeaDraw
 
   // Puts back any value that did not survive the change of shader (it is expected that none of the declared ones is lost: Unity keeps a material's values by name;
   // the zone depth array is the exception). Returns the number of declared values put back, for 'bc water'.
-  private static int Restore(Material material, Held held)
+  internal static int Restore(Material material, Held held)
   {
     int restored = 0;
     foreach (var (id, value) in held.Floats)

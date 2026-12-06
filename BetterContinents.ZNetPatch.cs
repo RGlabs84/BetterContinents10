@@ -60,6 +60,8 @@ public partial class BetterContinents
             // settings yet (LiveConfig).
             ClientInfo.Clear();
             LiveConfig.ClearServerValues();
+            // 0.11.0: a session is on (the pole fixes work in a world, not in the menu).
+            PoleFixes.InWorld = true;
             // Wide Sectors: a machine that runs the world (server) decides for it; a client follows the settings the server sends.
             WorldSectors.SessionStarts(server);
             // The baked layer: nothing of the last session's is current (a client's has none until the server's arrives).
@@ -83,6 +85,9 @@ public partial class BetterContinents
             {
                 Settings = BetterContinentsSettings.Disabled();
             }
+            // 0.11.0: the world's upgrade overlay (BiomeUpgrade): read here on the machine that runs the world, sent to a client's in the join; before DynamicPatch, whose
+            // GetBiome patch for it is on while there is one.
+            BiomeOverlayStore.SessionStarts(server, world);
             DynamicPatch();
         }
 
@@ -386,6 +391,9 @@ public partial class BetterContinents
                 // (AltBiomeControl.OnBiomeDataReady). Sent before PeerInfo, so it is here in time.
                 AltBiomeControl.ResetServerAssignment();
                 AltBiomeControl.ServerPeer = peer;
+                // 0.11.0: the server's biome upgrade overlay, when its world has one (BiomeOverlayStore). Sent before PeerInfo like the placement above. An older
+                // server sends none, and ZRpc drops an RPC nobody registered without a word.
+                peer.m_rpc.Register(BiomeOverlayStore.Rpc, (ZRpc rpc, ZPackage package) => BiomeOverlayStore.Receive(package));
                 peer.m_rpc.Register("BetterContinentsAltBiomes", (ZRpc rpc, ZPackage assignment) =>
                     AltBiomeControl.ReceiveServerAssignment(assignment));
 
@@ -922,6 +930,14 @@ public partial class BetterContinents
                     Log($"Sending alt-biome placement to client {bcClientInfo} (grid {AltBiomeControl.LastGridHash:x8}, assignment {AltBiomeControl.LastAssignmentHash:x8})");
                     rpc.Invoke("BetterContinentsAltBiomes", altBiomes);
                 }
+
+                // 0.11.0: the biome upgrade overlay of this world, if it has one (BiomeUpgrade's own state goes in its own message).
+                var overlayPackage = BiomeOverlayStore.ServerPackage();
+                if (overlayPackage != null && peer.m_socket.IsConnected())
+                {
+                    Log($"Sending the biome upgrade overlay to client {bcClientInfo}");
+                    rpc.Invoke(BiomeOverlayStore.Rpc, overlayPackage);
+                }
             }
 
             // The join is over: pushes of the baked layer reach this client from now.
@@ -961,6 +977,11 @@ public partial class BetterContinents
 
         public static void RPC_PeerInfoRedirect(ZRpc rpc, ZPackage pkg, Action call_RPC_PeerInfo)
         {
+            // 0.11.0: a world with a running upgrade state refuses a client without the upgrade core before anything is sent to it (the core's own prefix on RPC_PeerInfo
+            // refuses on every world, this one just saves the settings transfer).
+            if (!BiomeUpgrade.Game.JoinGate.Admit(rpc))
+                return;
+
             // Every client that runs Better Continents learns the server's export settings, whether or not this world
             // uses Better Continents: exporting a vanilla world is as useful as exporting one of ours.
             var peer = ZNet.instance.GetPeer(rpc);

@@ -195,6 +195,7 @@ regions and placement instead.
 
 ### 1.10 Compatibility
 
+* **The rim and the poles.** Where the stock Ashlands and Deep North rings are, what the game does past the 10,500 m rim, and what Better Continents, Expand World Size, Expand World Data and BetterWorlds do about the rings on a bigger world: `docs/RIM-AND-POLES.md`.
 * **Vanilla worlds** (no Better Continents settings): exactly as before. The only patch that acts
   on them is the `GetBiomeSector` clamp, and only on a grid Expand World Size has resized.
 * **Existing Better Continents worlds**: the same regions and the same random alt biomes as in
@@ -595,6 +596,10 @@ an area within 5 % of the server's (or within 16 cells, whichever is more).
 
 ### 2.11 Log lines
 
+The guard of 3.4 (0.11.0) logs, when it acts: `Alt biomes: <biome> (0x<bits>) was missing from the game's alt-biome dictionary; added an empty entry so the sectors can be built ...`
+(a warning, once per biome), `Alt biomes: the point grid holds biome index <n>, which the game cannot convert to a biome now ...`, and, as the last net,
+`Alt biomes: the game's sector builder threw KeyNotFoundException ... The world loads WITHOUT alt biomes ...` (an error).
+
 At startup:
 
 ```
@@ -739,6 +744,31 @@ game's IL.
   Better Continents world, when its pick is outside the requested biomes or absent from the map,
   one of the requested biomes the map has is picked instead. A usable pick is kept, so complete
   maps place as before.
+* **A biome the game's dictionary lacks (0.11.0).** `AltBiomeWorldData` keeps a `BiomeTypeInfo` per
+  biome in `Biomes`, made in its constructor from `Enum.GetValues(typeof(Heightmap.Biome))`, and reads it
+  as `Biomes[biome]` with no `TryGetValue` (while the sectors are built, for every point of the grid,
+  and in `BiomeSector`'s constructor). A biome the point grid holds but the dictionary lacks (an
+  Expand World Data biome registered after the dictionary was made, or one a biome map or the upgrade core's
+  overlay put there) was a `KeyNotFoundException` in the middle of `GenerateSectors`, which stopped the
+  world's load. Before the sectors are built (`GenerateSectors`' prefix) `AltBiomeControl.GuardBiomeKeys`
+  adds an empty entry for each biome of the grid the dictionary lacks, and for every biome the game
+  can index and knows by name (vanilla's, and Expand World Data's), with a warning that names each one.
+  An index the game cannot convert to a biome is told, not thrown. As a last net a finalizer on
+  `GenerateSectors` turns a `KeyNotFoundException` that still gets out (the game's, or Better Continents'
+  own planted build) into an error with the stack, `SectorsCalculated` false, and a world that loads
+  without alt biomes (`GetBiomeSector` answers `EmptyMeadows` while the data is not ready) instead of
+  one that does not load. Only on a world that uses Better Continents. Checked offline against the
+  game's own `GenerateSectors` (`tools/upgrade-tests`, and `tools/ewd-tests` mode `wastes` with the real
+  added biome 0x400): with the entry missing it throws, with the guard it gets past the dictionary.
+  A `GenerateBiomePoints` of Better Continents' own (the same points on every core) reads a biome the
+  game cannot index as None, once with a warning, where the game's `ToBiomeIndex` throws.
+* **A world with an upgrade overlay (0.11.0).** The point grid and the sectors are built at the world's
+  load from `GetBiome`, which includes the overlay where the upgrade core lets it apply, so the new biome's
+  region is one more region of its own on the grid, and the regions of the biomes it replaced shrink.
+  Which alt biomes the shuffled sectors of the neighbouring biomes get can therefore differ from before
+  the upgrade, including in explored zones. **This has not been measured on this build** (the core's alt-biome grid overlay is meant to keep the
+  legacy sectors of explored ground: `Upgrade/Game/AltGridPatches.cs`; the lab's experiment E6 is the
+  measure); nothing here pins the alt-biome grid of an upgraded Better Continents world.
 
 ---
 
@@ -758,7 +788,7 @@ dotnet run -c Release                  # every check; regenerates ../../palettes
 dotnet run -c Release -- help          # the tools used for the dedicated-server test
 ```
 
-`tools/run-tests.sh` builds the plugin and runs every offline suite in turn, this harness among
+`tools/upgrade-tests` (0.11.0) checks the missing-biome guard of 3.4 against the game's own `GenerateSectors`. `tools/run-tests.sh` builds the plugin and runs every offline suite in turn, this harness among
 them.
 
 It needs `libs-Tools` next to the repository and the 1.0.15 alt-biome data extraction

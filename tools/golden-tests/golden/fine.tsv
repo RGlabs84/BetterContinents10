@@ -2,7 +2,7 @@
 8-bit/build-log/002	[Log] [BetterContinents] Compact Maps is on for this world: its heightmap has fine heights (heightmap-fine.png), which a world keeps as compressed tiles, and so it does its maps.
 8-bit/build-log/003	[Warning] [BetterContinents] fx/fine8/heightmap.png was made by a world export for Heightmap Amount 81 and Sea Level Adjustment 0, but this new world reads it at Heightmap Amount 81 and Sea Level Adjustment 0.5, so its land is not at the heights it was made for. The export's export.cfg has the settings it needs.
 8-bit/build-log/count	3
-8-bit/dump/001	Version 12
+8-bit/dump/001	Version 13
 8-bit/dump/002	Continent size 0.50000006
 8-bit/dump/003	Mountains amount 0
 8-bit/dump/004	Sea level adjustment 0.5
@@ -83,7 +83,7 @@
 4-bit/build-log/002	[Log] [BetterContinents] Compact Maps is on for this world: its heightmap has fine heights (heightmap-fine.png), which a world keeps as compressed tiles, and so it does its maps.
 4-bit/build-log/003	[Warning] [BetterContinents] fx/fine4/heightmap.png was made by a world export for Heightmap Amount 81 and Sea Level Adjustment 0, but this new world reads it at Heightmap Amount 81 and Sea Level Adjustment 0.5, so its land is not at the heights it was made for. The export's export.cfg has the settings it needs.
 4-bit/build-log/count	3
-4-bit/dump/001	Version 12
+4-bit/dump/001	Version 13
 4-bit/dump/002	Continent size 0.50000006
 4-bit/dump/003	Mountains amount 0
 4-bit/dump/004	Sea level adjustment 0.5
@@ -164,7 +164,7 @@ blend/build-log/001	[Log] [BetterContinents] Fine heights: heightmap-fine.png re
 blend/build-log/002	[Log] [BetterContinents] Compact Maps is on for this world: its heightmap has fine heights (heightmap-fine.png), which a world keeps as compressed tiles, and so it does its maps.
 blend/build-log/003	[Warning] [BetterContinents] fx/fine8-alpha/heightmap.png was made by a world export for Heightmap Amount 81 and Sea Level Adjustment 0, but this new world reads it at Heightmap Amount 81 and Sea Level Adjustment 0.5, so its land is not at the heights it was made for. The export's export.cfg has the settings it needs.
 blend/build-log/count	3
-blend/dump/001	Version 12
+blend/dump/001	Version 13
 blend/dump/002	Continent size 0.50000006
 blend/dump/003	Mountains amount 0
 blend/dump/004	Sea level adjustment 0.5
@@ -244,7 +244,7 @@ blend/altbiome-settings	len=37 sha=9096fc807cffab9346cccab0
 blend/after-load	same
 no-file/build-log/001	[Warning] [BetterContinents] fx/fine-none/heightmap.png was made by a world export for Heightmap Amount 81 and Sea Level Adjustment 0, but this new world reads it at Heightmap Amount 81 and Sea Level Adjustment 0.5, so its land is not at the heights it was made for. The export's export.cfg has the settings it needs.
 no-file/build-log/count	1
-no-file/dump/001	Version 12
+no-file/dump/001	Version 13
 no-file/dump/002	Continent size 0.50000006
 no-file/dump/003	Mountains amount 0
 no-file/dump/004	Sea level adjustment 0.5
@@ -321,7 +321,7 @@ no-file/after-load	same
 compact-off/build-log/001	[Warning] [BetterContinents] Fine heights: heightmap-fine.png is not read: Compact Maps is Off, and a world with fine heights keeps its maps as compressed tiles (Auto or On reads it).
 compact-off/build-log/002	[Warning] [BetterContinents] fx/fine8/heightmap.png was made by a world export for Heightmap Amount 81 and Sea Level Adjustment 0, but this new world reads it at Heightmap Amount 81 and Sea Level Adjustment 0.5, so its land is not at the heights it was made for. The export's export.cfg has the settings it needs.
 compact-off/build-log/count	2
-compact-off/dump/001	Version 12
+compact-off/dump/001	Version 13
 compact-off/dump/002	Continent size 0.50000006
 compact-off/dump/003	Mountains amount 0
 compact-off/dump/004	Sea level adjustment 0.5
@@ -398,7 +398,7 @@ compact-off/altbiome-settings	len=37 sha=9096fc807cffab9346cccab0
 compact-off/after-load	same
 compact-on/build-log/001	[Warning] [BetterContinents] fx/fine-none/heightmap.png was made by a world export for Heightmap Amount 81 and Sea Level Adjustment 0, but this new world reads it at Heightmap Amount 81 and Sea Level Adjustment 0.5, so its land is not at the heights it was made for. The export's export.cfg has the settings it needs.
 compact-on/build-log/count	1
-compact-on/dump/001	Version 12
+compact-on/dump/001	Version 13
 compact-on/dump/002	Continent size 0.50000006
 compact-on/dump/003	Mountains amount 0
 compact-on/dump/004	Sea level adjustment 0.5

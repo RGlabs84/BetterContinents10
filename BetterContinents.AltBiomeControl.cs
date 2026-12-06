@@ -155,6 +155,8 @@ public partial class BetterContinents
       // The grid about to be built holds only the biomes the game lists now (Expand World Data's, from its yaml as
       // loaded for this world): the biome map reads any other as None, or the grid would throw on it.
       BiomeRegistry.RefreshUsable();
+      // The overlay's biome against the biomes the game has now.
+      BiomeOverlayStore.Resolve();
       Settings.WarnUnusableBiomes();
       Configure();
       Warned.Clear();
@@ -171,7 +173,12 @@ public partial class BetterContinents
         throw FailLoad("reading the clearing mask", new System.IO.InvalidDataException(clearingError));
     }
 
-    internal static void AfterVerifyBiomeData(World world) => OnBiomeDataReady(world, "world load");
+    internal static void AfterVerifyBiomeData(World world)
+    {
+      // The biome API's distance fields (BiomeApi.EdgeDistance), once the world's maps and overlay are here and the game's biomes are known.
+      BiomeRegions.Prepare("world load");
+      OnBiomeDataReady(world, "world load");
+    }
 
     // ---------------------------------------------------------------------------------------------------
     // The point grid on every core. GenerateBiomePoints asks the generator for the biome and the height of every point of
@@ -220,6 +227,15 @@ public partial class BetterContinents
     // The cores a grid's work is spread over: all of them, and a band of at least 16 rows each.
     private static int Workers(int rows) => Math.Max(1, Math.Min(Environment.ProcessorCount, rows / 16));
 
+    private static int unindexableTold;
+
+    private static Heightmap.BiomeIndex Unindexable(Heightmap.Biome biome)
+    {
+      if (Interlocked.Exchange(ref unindexableTold, 1) == 0)
+        LogWarning($"Alt biomes: GetBiome gave {biome} (0x{(uint)biome:X}), which the game cannot index (a combination of biomes, or an Expand World Data biome with no entry now); its points are read as None in the grid.");
+      return 0;
+    }
+
     // AltBiomeWorldData.GenerateBiomePoints (AltBiomeWorldData.cs:103), for a grid of this size sampled within this radius.
     internal static void GeneratePoints(World world, int size, float radiusSq, int workers = 0)
     {
@@ -252,7 +268,8 @@ public partial class BetterContinents
               else
               {
                 var biome = generator.GetBiome(vector.x, vector.y);
-                biomes[j, i] = biome.ToBiomeIndex();
+                // A biome the game cannot index (ToBiomeIndex throws for it) is told once and read as None, not left to stop the world's load.
+                biomes[j, i] = BiomeRegistry.IsValid(biome) ? biome.ToBiomeIndex() : Unindexable(biome);
                 heights[j, i] = generator.GetBiomeHeight(biome, vector.x, vector.y, out _);
               }
             }
@@ -328,6 +345,89 @@ public partial class BetterContinents
 
     internal static bool IsGlobal(Heightmap.Biome biome) =>
       biome == Heightmap.Biome.AshLands || biome == Heightmap.Biome.DeepNorth || biome == Heightmap.Biome.Ocean;
+
+    // ---------------------------------------------------------------------------------------------------
+    // The missing-biome guard (0.11.0). AltBiomeWorldData keeps a BiomeTypeInfo per biome in `Biomes`, made in its constructor from Enum.GetValues(typeof(Heightmap.Biome)); the
+    // game reads it as Biomes[biome] with no TryGetValue (AltBiomeWorldData.cs:80-83 builds it, :168 and :172 read it for every point of the grid, BiomeSector's constructor adds to
+    // it). A biome the point grid holds but the dictionary lacks (one Expand World Data registered after the dictionary was made, or one whose yaml changed in between; a
+    // biome that BiomeUpgrade or a biome map put there) is a KeyNotFoundException in the middle of GenerateSectors, which stops the world's load. GuardBiomeKeys adds an empty
+    // entry for each such biome (and for every biome the game can index) before the sectors are built; GuardSectorsFailure is the last net: a KeyNotFoundException that still
+    // gets out of GenerateSectors is told in full and the world loads with plain sectors (no alt biomes), as it does without a grid, instead of not loading.
+    // ---------------------------------------------------------------------------------------------------
+    private static readonly HashSet<Heightmap.Biome> GuardTold = [];
+
+    // Returns the biomes added. Internal for the offline tests.
+    internal static List<Heightmap.Biome> GuardBiomeKeys(AltBiomeWorldData data)
+    {
+      var added = new List<Heightmap.Biome>();
+      try
+      {
+        if (data?.Biomes == null)
+          return added;
+        // Every biome the game can index and knows by name (vanilla's, and Expand World Data's from its yaml: the biomes that are registered) has an entry, so that nothing that asks for
+        // one later (the sectors, the report, EnvMan) meets a hole. The unnamed bits Expand World Data can index get none unless the grid holds them (below): nothing asks for them.
+        for (int bit = 0; bit < 32; bit++)
+        {
+          var biome = (Heightmap.Biome)(int)(1u << bit);
+          if (BiomeRegistry.IsValid(biome) && !data.Biomes.ContainsKey(biome) && (BiomeRegistry.IsVanilla(biome) || EWD.TryGetName(biome, out _)))
+          {
+            data.Biomes[biome] = new BiomeTypeInfo(biome);
+            added.Add(biome);
+          }
+        }
+        // And every biome of the grid, indexed by an index the game's own conversions may not list: read each distinct index once.
+        var points = data.PointBiomes;
+        if (points != null)
+        {
+          var seen = new bool[256];
+          int nx = points.GetLength(0), ny = points.GetLength(1);
+          for (int y = 0; y < ny; y++)
+            for (int x = 0; x < nx; x++)
+              seen[(byte)points[x, y]] = true;
+          for (int index = 1; index < seen.Length; index++)
+          {
+            if (!seen[index])
+              continue;
+            var biome = BiomeRegistry.ToSafeBiome(index);
+            if (biome == Heightmap.Biome.None)
+            {
+              LogWarning($"Alt biomes: the point grid holds biome index {index}, which the game cannot convert to a biome now; its points cannot get a sector.");
+              continue;
+            }
+            if (!data.Biomes.ContainsKey(biome))
+            {
+              data.Biomes[biome] = new BiomeTypeInfo(biome);
+              added.Add(biome);
+            }
+          }
+        }
+        foreach (var biome in added)
+          if (GuardTold.Add(biome))
+            LogWarning($"Alt biomes: {BiomeRegistry.Name(biome)} (0x{(uint)biome:X}) was missing from the game's alt-biome dictionary; added an empty entry so the sectors can be built (Expand World Data's biome is registered, but the game made the dictionary before it was).");
+      }
+      catch (Exception e)
+      {
+        LogWarning($"Alt biomes: the missing-biome guard failed ({e.Message}); the game's own dictionary is used as it is.");
+      }
+      return added;
+    }
+
+    // What GenerateSectors' finalizer does with an exception: null (swallowed, the world loads with plain sectors) for a KeyNotFoundException, the exception itself for any other.
+    internal static Exception? GuardSectorsFailure(AltBiomeWorldData data, Exception? exception)
+    {
+      if (exception is not KeyNotFoundException)
+        return exception;
+      LogError($"Alt biomes: the game's sector builder threw KeyNotFoundException ({exception.Message}): a biome of the point grid is missing from its dictionary even after the guard. " +
+        "The world loads WITHOUT alt biomes (every region is plain) instead of stopping; fix the biome yaml and reload to get them back. " + exception.StackTrace);
+      try
+      {
+        data.SectorsCalculated = false;
+      }
+      catch (Exception)
+      {
+      }
+      return null;
+    }
 
     // Vanilla's GetBiomeSector(int, int) (WorldGenerator.cs:845-875) with the clamp at the grid's real size
     // instead of the literal 2047: a grid Expand World Size resized either throws (smaller) or maps every

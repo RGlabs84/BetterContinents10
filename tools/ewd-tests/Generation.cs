@@ -151,6 +151,8 @@ internal static class Generation
     {
       // Expand World Data is built against the game's assemblies with their private members made public; Mono, the game's
       // runtime, does not check access, .NET does unless the assembly says so (Better Continents' DLL has the same attribute).
+      // (a release built since Valheim 1.0.30 declares the attribute itself: then its own is used, and not added twice)
+      var existing = module.GetType("System.Runtime.CompilerServices.IgnoresAccessChecksToAttribute");
       var attribute = new TypeReference("System", "Attribute", module, module.TypeSystem.CoreLibrary);
       var type = new TypeDefinition("System.Runtime.CompilerServices", "IgnoresAccessChecksToAttribute", Mono.Cecil.TypeAttributes.Public | Mono.Cecil.TypeAttributes.Sealed | Mono.Cecil.TypeAttributes.BeforeFieldInit, attribute);
       var ctor = new MethodDefinition(".ctor", Mono.Cecil.MethodAttributes.Public | Mono.Cecil.MethodAttributes.HideBySig | Mono.Cecil.MethodAttributes.SpecialName | Mono.Cecil.MethodAttributes.RTSpecialName, module.TypeSystem.Void);
@@ -159,10 +161,11 @@ internal static class Generation
       il.Emit(OpCodes.Ldarg_0);
       il.Emit(OpCodes.Call, new MethodReference(".ctor", module.TypeSystem.Void, attribute) { HasThis = true });
       il.Emit(OpCodes.Ret);
-      type.Methods.Add(ctor);
-      module.Types.Add(type);
+      if (existing == null) { type.Methods.Add(ctor); module.Types.Add(type); }
+      else ctor = existing.Methods.First(m => m.IsConstructor && !m.IsStatic && m.Parameters.Count == 1);
       foreach (var game in new[] { "assembly_valheim", "assembly_utils" })
-        module.Assembly.CustomAttributes.Add(new CustomAttribute(ctor) { ConstructorArguments = { new CustomAttributeArgument(module.TypeSystem.String, game) } });
+        if (!module.Assembly.CustomAttributes.Any(c => c.AttributeType.Name == "IgnoresAccessChecksToAttribute" && (string)c.ConstructorArguments[0].Value == game))
+          module.Assembly.CustomAttributes.Add(new CustomAttribute(ctor) { ConstructorArguments = { new CustomAttributeArgument(module.TypeSystem.String, game) } });
     });
   }
 

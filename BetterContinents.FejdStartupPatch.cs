@@ -27,6 +27,7 @@ public partial class BetterContinents
         {
             // Unpatching everything on main menu means other patches don't have to check for main menu.
             Settings.EnabledForThisWorld = false;
+            PoleFixes.InWorld = false;
             // The last world's baked layer goes with it (and what draws and patches for it).
             BakedLayerStore.Set(null, null);
             // The alt-biome map pins and the server's placement belong to the world that was just left.

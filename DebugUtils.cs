@@ -55,6 +55,9 @@ public partial class DebugUtils
         BakeCommands.Register();
         // bc_water: whether BC's own sea is on and why; read-only for any player.
         WaterCommands.Register();
+        // bc_poles: whether the pole fixes are on, and what each consumer of the poles answers at a real position, before and after; read-only for any player.
+        PoleCommands.Register();
+        PoleShaderSwap.RegisterCommand();
         // bc_lake: the world's lakes and clearing mask. Read-only words run anywhere; the rest runs where the world is (bc_lake server ... for admins).
         LakeCommands.Register();
         rootCommand = new Command("bc", "Better Continents", "Better Continents command").Subcommands(bc =>
@@ -187,6 +190,7 @@ public partial class DebugUtils
             AddWaterCommands(bc);
             AddLakeCommands(bc);
             AddGenlocCommands(bc);
+            AddUpgradeCommands(bc);
 
             bc.AddGroup("g", "Global", "Global settings, get more info with 'bc g help'",
                 group =>

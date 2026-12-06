@@ -128,6 +128,9 @@ internal static class MinimapTests
     var wgInstance = typeof(WorldGenerator).GetField("m_instance", BindingFlags.NonPublic | BindingFlags.Static);
     var oldWorld = zWorld?.GetValue(null);
     var oldWg = wgInstance?.GetValue(null);
+    // The replacement runs for a world that uses Better Continents only (0.11.0): a world without it is drawn by the game's own code.
+    var oldSettings = BC.Settings;
+    BC.Settings = new BC.BetterContinentsSettings { EnabledForThisWorld = true };
     try
     {
       Section("a failure before the workers start falls back to vanilla, once");
@@ -169,6 +172,7 @@ internal static class MinimapTests
     }
     finally
     {
+      BC.Settings = oldSettings;
       flag.SetValue(null, false);
       zWorld?.SetValue(null, oldWorld);
       wgInstance?.SetValue(null, oldWg);

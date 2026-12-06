@@ -6,13 +6,25 @@
 [![Multiplayer Compatible](https://img.shields.io/badge/Multiplayer-Server_Synced-blue.svg)]()
 [![Framework](https://img.shields.io/badge/Requires-BepInEx-red.svg)]()
 [![Compatibility](https://img.shields.io/badge/Target-Valheim_1.0-brightgreen.svg)]()
-[![Version](https://img.shields.io/badge/Version-0.10.7-lightgrey.svg)]()
+[![Version](https://img.shields.io/badge/Version-0.11.0-lightgrey.svg)]()
 
 > *"The Allfather did not carve the Tenth Realm in a single stroke. With hammer and chisel, the jagged peaks were raised, deep fjords torn open, and ancient oceans poured into the abyss. Take up the chisel, Viking, and shape the continents to your will."*
 
 **Better Continents** is a total procedural and bitmap overhaul of Valheim's world generation. It gives world builders, server administrators, and cartographers complete control over terrain generation—allowing you to replace or augment vanilla landmasses with custom heightmaps, bespoke biome layouts, precision spawn placements, and intricate multi-layered noise. 
 
 Whether you want to import a real-world map of Earth, recreate Middle-earth, sculpt realistic mountain ranges, or carve an unforgiving archipelago for a hardcore survival campaign, Better Continents makes it possible.
+
+<a id="whats-new-in-0110"></a>
+## What's new in 0.11.0
+
+### 🧬 A biome API for mods, and a new biome for a world you already play
+* **`BetterContinents.BiomeApi`** (public, static, thread-safe, no allocation per call): `RegisterBiome(name, colour)`, `CoversBiome(x, z)` and `EdgeDistance(x, z)` (metres to the nearest place that is not the biome, from a distance field made once when the world loads: at most 2048 cells across the maps, about 10 m a cell on a vanilla-sized world, within a cell of the true distance). Also by biome name or `Heightmap.Biome`.
+* **The Wastes in a biome map:** Better Continents registers `wastes` (MonkeyMagicMan's The Wastes) in The Wastes' minimap colour `D99940`. A legend that does not list a registered biome still reads pixels of exactly that colour as the biome; a legend entry for the biome or the colour always wins. `assets/samples/wastes/` (and `samples/wastes/` in the package) is a 1024 px sample with The Wastes' two wedges, made by `tools/sample-wastes/make_sample.py`.
+* **BiomeUpgrade host:** the separate BiomeUpgrade mod (`wubarrk.biomeupgrade`) adds a custom biome to an existing world without changing explored ground. Better Continents joins it when it is installed and runs without it. `bc upgrade map <picture> [biome=wastes] [confirm]` stages the region in a file of its own in the world's folder (`BetterContinentsUpgrade`: versioned, checksummed, `>=` reads, `.old` kept; the world's settings are not touched and an older Better Continents never opens it); `biomeupgrade confirm a|b` backs the world up and saves the snapshot of the explored ground. From the next start the biome appears only where the ground is not explored, and the streams and rivers are drawn as before. Offline-tested; **not yet run in a game** (`tools/bc-autotest-eu`, phases E and U, written and compiled).
+* **Ring fixes (worlds made since 0.11.0 only):** on a world laid out to its size the Ashlands' land and belt scale with the layout, and the coast ramps from the world's radius + 150 m as the game's does (`docs/RIM-AND-POLES.md`). New worlds are settings version 13; every older world keeps its terrain bit for bit.
+* **Guards:** a biome the game's alt-biome dictionary lacks no longer stops a world's load (an empty entry with a warning, and a last net that loads the world without alt biomes); `bc regen` warns that a biome change re-terrains explored land.
+* **Expand World Data:** support for 1.79 and 1.80 is not new (0.10.7 already has it); 0.11.0 makes the bridge's log line name the types it found, adds a warning for a missing BiomeManager class, and says in one closing line when the world's size cannot be passed. Expand World Size 1.45 and 1.46 still look Expand World Data's `WorldInfo` up by its pre-1.79 name; Better Continents finds both.
+* Details: `HexiumDist/CHANGELOG.md`, `ALTBIOMES.md` (3.4), `HexiumDist/README.md`.
 
 <a id="whats-new-in-0107"></a>
 ## What's new in 0.10.7
@@ -100,6 +112,7 @@ An export can also write an **editor pack**: a folder `editor/` with the ground 
 <details>
 <summary>📜 <b>Contents</b></summary>
 
+- [What's new in 0.11.0](#whats-new-in-0110)
 - [What's new in 0.10.7](#whats-new-in-0107)
 - [Previous Releases (0.10.6, 0.10.5 & 0.10.4)](#previous-releases)
 - [Before you update](#before-you-update)

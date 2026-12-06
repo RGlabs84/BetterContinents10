@@ -53,11 +53,19 @@ internal sealed class LogHandler : ILogHandler
 internal static class Program
 {
   const string Libs = "/home/rohan/WubarrkCODING/libs-Tools";
-  const string UwDll = Libs + "/1.0/thirdparty/upgrade-world-2026-10-26/UpgradeWorld-1.87.0/UpgradeWorld.dll";
-  const string UwMd5 = "2910b235b878e9ad4eb461691d4ad0d6";
+  // Two releases: 1.87.0 (built for Valheim 1.0.21: its restore cannot run on 1.0.30, NOT ASSESSED there) and 1.88.0 (2026-11-25, built for 1.0.30: every section runs). One process each.
+  static readonly Dictionary<string, (string Dll, string Md5)> Releases = new()
+  {
+    ["1.87"] = (Libs + "/1.0/thirdparty/upgrade-world-2026-10-26/UpgradeWorld-1.87.0/UpgradeWorld.dll", "2910b235b878e9ad4eb461691d4ad0d6"),
+    ["1.88"] = (Libs + "/1.0/thirdparty/upgrade-world-2026-11-25/UpgradeWorld-1.88.0/UpgradeWorld.dll", "1484700ce24e862ae57c13784b6ed90e"),
+  };
+  static string UwVersion = "1.87";
+  static string UwDll => Releases[UwVersion].Dll;
+  static string UwMd5 => Releases[UwVersion].Md5;
   const BindingFlags Any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
 
   static int checks, failures;
+  static readonly List<string> notAssessed = [];
   static void C(bool ok, string what)
   {
     checks++;
@@ -66,8 +74,20 @@ internal static class Program
   }
   static void Section(string s) => System.Console.WriteLine("== " + s);
 
-  static int Main()
+  static int Main(string[] args)
   {
+    if (args.Length == 0)
+    {
+      int bad = 0;
+      foreach (var version in Releases.Keys)
+      {
+        using var child = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!, version) { UseShellExecute = false })!;
+        child.WaitForExit();
+        if (child.ExitCode != 0) bad++;
+      }
+      return bad == 0 ? 0 : 1;
+    }
+    UwVersion = args[0];
     var dirs = new[]
     {
       AppContext.BaseDirectory, Libs + "/1.0/client", Libs, Libs + "/BepInEx/core",
@@ -98,7 +118,7 @@ internal static class Program
     try
     {
       var md5 = Convert.ToHexString(System.Security.Cryptography.MD5.HashData(File.ReadAllBytes(UwDll))).ToLowerInvariant();
-      C(md5 == UwMd5, $"the Upgrade World DLL under test is 1.87.0 (md5 {md5})");
+      C(md5 == UwMd5, $"the Upgrade World DLL under test is {UwVersion}.0 (md5 {md5})");
       var uw = LoadUpgradeWorld(work);
       Names(uw);
       Config(uw, work);
@@ -115,7 +135,7 @@ internal static class Program
     {
       try { Directory.Delete(work, true); } catch (IOException) { }
     }
-    System.Console.WriteLine($"uw-tests: {checks - failures}/{checks} checks passed");
+    System.Console.WriteLine($"uw-tests ({UwVersion}): {checks - failures}/{checks} checks passed" + (notAssessed.Count > 0 ? $"; {notAssessed.Count} section(s) NOT ASSESSED (see above)" : ""));
     return failures == 0 ? 0 : 1;
   }
 
@@ -125,6 +145,8 @@ internal static class Program
   static Assembly LoadUpgradeWorld(string work)
   {
     var module = ModuleDefinition.ReadModule(UwDll);
+    // (a release built since Valheim 1.0.30 declares the attribute itself: then its own is used, and not added twice)
+    var existing = module.GetType("System.Runtime.CompilerServices.IgnoresAccessChecksToAttribute");
     var attribute = new TypeReference("System", "Attribute", module, module.TypeSystem.CoreLibrary);
     var type = new TypeDefinition("System.Runtime.CompilerServices", "IgnoresAccessChecksToAttribute", Mono.Cecil.TypeAttributes.Public | Mono.Cecil.TypeAttributes.Sealed | Mono.Cecil.TypeAttributes.BeforeFieldInit, attribute);
     var ctor = new MethodDefinition(".ctor", Mono.Cecil.MethodAttributes.Public | Mono.Cecil.MethodAttributes.HideBySig | Mono.Cecil.MethodAttributes.SpecialName | Mono.Cecil.MethodAttributes.RTSpecialName, module.TypeSystem.Void);
@@ -133,10 +155,11 @@ internal static class Program
     il.Emit(OpCodes.Ldarg_0);
     il.Emit(OpCodes.Call, new MethodReference(".ctor", module.TypeSystem.Void, attribute) { HasThis = true });
     il.Emit(OpCodes.Ret);
-    type.Methods.Add(ctor);
-    module.Types.Add(type);
+    if (existing == null) { type.Methods.Add(ctor); module.Types.Add(type); }
+    else ctor = existing.Methods.First(m => m.IsConstructor && !m.IsStatic && m.Parameters.Count == 1);
     foreach (var game in new[] { "assembly_valheim", "assembly_utils" })
-      module.Assembly.CustomAttributes.Add(new CustomAttribute(ctor) { ConstructorArguments = { new CustomAttributeArgument(module.TypeSystem.String, game) } });
+      if (!module.Assembly.CustomAttributes.Any(c => c.AttributeType.Name == "IgnoresAccessChecksToAttribute" && (string)c.ConstructorArguments[0].Value == game))
+        module.Assembly.CustomAttributes.Add(new CustomAttribute(ctor) { ConstructorArguments = { new CustomAttributeArgument(module.TypeSystem.String, game) } });
     var folder = Path.Combine(work, "uw");
     Directory.CreateDirectory(folder);
     var file = Path.Combine(folder, "UpgradeWorld.dll");
@@ -261,10 +284,20 @@ internal static class Program
 
   static void Restore(Assembly uw, string work)
   {
-    Section("locations_restore: the merge of Upgrade World 1.87 over a registry that holds Better Continents' pins");
+    Section($"locations_restore: the merge of Upgrade World {UwVersion} over a registry that holds Better Continents' pins");
+    // Valheim 1.0.30 renamed SoftReference<T>.Name to name; the Upgrade World 1.87.0 DLL was built for 1.0.21 and calls the old name, so its restore cannot run against the 1.0.30 set.
+    // That is a fact about the mod, not about Better Continents: said as NOT ASSESSED, with the reason, and not counted as a pass.
+    var soft = typeof(SoftReferenceableAssets.SoftReference<GameObject>);
+    if (UwVersion == "1.87" && soft.GetProperty("Name") == null)
+    {
+      notAssessed.Add("locations_restore (the merge of Upgrade World 1.87 over Better Continents' pins): Upgrade World 1.87.0 is built for Valheim 1.0.21 and calls SoftReference.Name, which 1.0.30 removed");
+      System.Console.WriteLine("  NOT ASSESSED: " + notAssessed[^1]);
+      return;
+    }
     // The game's SoftReference.Name reads the asset database; here it reads the name the test gave the location.
     var harmony = new Harmony("bc-uw-tests");
-    var nameGetter = typeof(SoftReferenceableAssets.SoftReference<GameObject>).GetProperty("Name")!.GetGetMethod()!;
+    // Upgrade World 1.88 (built for 1.0.30) calls `name`; 1.87 (built for 1.0.21) called `Name`.
+    var nameGetter = (soft.GetProperty("Name") ?? soft.GetProperty("name"))!.GetGetMethod()!;
     harmony.Patch(nameGetter, prefix: new HarmonyMethod(typeof(Program).GetMethod(nameof(NamePrefix), Any)));
     uw.GetType("UpgradeWorld.Settings")!.GetMethod("Init", [typeof(ConfigFile)])!.Invoke(null, [new ConfigFile(Path.Combine(work, "restore.cfg"), true)]);
     var rebuild = UW.FindRestoreRebuild(uw)!;

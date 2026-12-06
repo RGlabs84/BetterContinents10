@@ -5,7 +5,7 @@ Status as of 2026-09-22. **Working tree is uncommitted by request** — nothing 
 committed, branched or published. Version bumped 0.7.31 → **0.8.0**.
 
 Target: Valheim **1.0.15** (client build 25390630, server 25390671, captured 2026-09-18).
-Reference set: `libs-Tools/1.0/` and `libs-Tools/Decompiled_1.0.15/`.
+Reference set: `libs-Tools/1.0/` and `libs-Tools/OLD/Decompiled_1.0.15-ACTUALLY-1.0.12/`.
 Anything under `libs-Tools/OLD/` is 1.0.7 and must not be used — see
 `libs-Tools/CURRENT-GAME-VERSION.md`.
 
@@ -92,6 +92,8 @@ Worth remembering when judging "is this file clean?" from a filtered build log.
    in the `WorldGenerator` ctor; `Patcher.DynamicPatch()` now clears them after repatching.
 
 ### Deep North (new in this release)
+
+> The rings in full (stock constants, who reads them, what each tool scales, New Dawn's numbers, the findings): `docs/RIM-AND-POLES.md`. Note that the Ashlands' ring is centred 4,000 m north and the Deep North's 4,000 m south, which puts the Ashlands in the south.
 
 1.0 made Deep North a real biome, but vanilla still decides *where it is* from a hardcoded
 geographic test. BC had the Ashlands mirror of this and never gained the Deep North half.

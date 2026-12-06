@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using HarmonyLib;
 using Splatform;
@@ -38,20 +39,28 @@ public partial class BetterContinents
   [HarmonyPatch(typeof(SaveSystem))]
   private class SaveSystemPatch
   {
-    private static string SettingsIn(string? directory) =>
-        directory?.TrimEnd('/', '\\') + "/" + ConfigFileName;
+    // 0.11.0: the world's upgrade sidecar (BiomeUpgrade's state and the overlay: UpgradeSidecar) is one more extension-less file of the world's folder, and goes where the
+    // settings go, by every route below. The settings are first in the list: they are what a Better Continents world is.
+    private static readonly string[] SidecarNames = [ConfigFileName, UpgradeSidecar.FileName];
+
+    private static string SidecarIn(string? directory, string name) =>
+        directory?.TrimEnd('/', '\\') + "/" + name;
 
     // Rename only routes to RenameDirectory for a chunked, NON-cloud save (SaveSystem.cs:382-385), so the
     // bytes can be read and written directly. Captured in a prefix because the original deletes the file.
     [HarmonyPrefix, HarmonyPatch("RenameDirectory", typeof(SaveFile), typeof(string))]
-    private static void RenameDirectoryPrefix(SaveFile saveFile, out byte[]? __state)
+    private static void RenameDirectoryPrefix(SaveFile saveFile, out Dictionary<string, byte[]>? __state)
     {
       __state = null;
       try
       {
         if (!saveFile.IsChunked) return;
-        var settings = SettingsIn(saveFile.ChunkedDirectory);
-        if (File.Exists(settings)) __state = File.ReadAllBytes(settings);
+        foreach (var name in SidecarNames)
+        {
+          var path = SidecarIn(saveFile.ChunkedDirectory, name);
+          if (File.Exists(path))
+            (__state ??= [])[name] = File.ReadAllBytes(path);
+        }
       }
       catch (Exception ex)
       {
@@ -60,7 +69,7 @@ public partial class BetterContinents
     }
 
     [HarmonyPostfix, HarmonyPatch("RenameDirectory", typeof(SaveFile), typeof(string))]
-    private static void RenameDirectoryPostfix(SaveFile saveFile, string newName, bool __result, byte[]? __state)
+    private static void RenameDirectoryPostfix(SaveFile saveFile, string newName, bool __result, Dictionary<string, byte[]>? __state)
     {
       if (!__result || __state == null) return;
       try
@@ -70,8 +79,11 @@ public partial class BetterContinents
         // inside the original after its own Directory.Move.
         var moved = Path.GetDirectoryName(saveFile.ChunkedDirectory) + "/" + newName;
         Directory.CreateDirectory(moved);
-        File.WriteAllBytes(SettingsIn(moved), __state);
-        Log($"Carried settings across the rename of {saveFile.Name} to {newName}");
+        foreach (var kv in __state)
+        {
+          File.WriteAllBytes(SidecarIn(moved, kv.Key), kv.Value);
+          Log($"Carried {kv.Key} across the rename of {saveFile.Name} to {newName}");
+        }
       }
       catch (Exception ex)
       {
@@ -87,20 +99,23 @@ public partial class BetterContinents
         bool __result)
     {
       if (!__result || !file.IsChunked) return;
-      try
+      foreach (var name in SidecarNames)
       {
-        var from = SettingsIn(file.ChunkedDirectory);
-        if (!FileHelpers.Exists(from, file.m_source)) return;
-        var to = SettingsIn(newName);
-        var destination = destinationLocation == FileHelpers.FileSource.Auto ? file.m_source : destinationLocation;
-        if (FileHelpers.Copy(from, file.m_source, to, CloudStorageFileGrouping.SameFolder, destination))
-          Log($"Copied settings alongside {file.Name} to {newName}");
-        else
-          LogWarning($"Copy of {file.Name} did not take its settings with it");
-      }
-      catch (Exception ex)
-      {
-        LogError($"Failed to copy settings alongside {file.Name}: {ex.Message}");
+        try
+        {
+          var from = SidecarIn(file.ChunkedDirectory, name);
+          if (!FileHelpers.Exists(from, file.m_source)) continue;
+          var to = SidecarIn(newName, name);
+          var destination = destinationLocation == FileHelpers.FileSource.Auto ? file.m_source : destinationLocation;
+          if (FileHelpers.Copy(from, file.m_source, to, CloudStorageFileGrouping.SameFolder, destination))
+            Log($"Copied {name} alongside {file.Name} to {newName}");
+          else
+            LogWarning($"Copy of {file.Name} did not take its {name} with it");
+        }
+        catch (Exception ex)
+        {
+          LogError($"Failed to copy {name} alongside {file.Name}: {ex.Message}");
+        }
       }
     }
 
@@ -108,30 +123,33 @@ public partial class BetterContinents
     // Delete (SaveSystem.cs:515-522) - so the copy has to happen in a prefix, while the source still exists.
     // If the move then fails, the postfix takes the stray copy back out.
     [HarmonyPrefix, HarmonyPatch(nameof(SaveSystem.MoveSource))]
-    private static void MoveSourcePrefix(SaveFile file, FileHelpers.FileSource destinationSource, out string? __state)
+    private static void MoveSourcePrefix(SaveFile file, FileHelpers.FileSource destinationSource, out List<string>? __state)
     {
       __state = null;
-      try
+      if (!file.IsChunked) return;
+      foreach (var name in SidecarNames)
       {
-        if (!file.IsChunked) return;
-        var from = SettingsIn(file.ChunkedDirectory);
-        if (!FileHelpers.Exists(from, file.m_source)) return;
-        var to = GetWorldBCFile(file.Name, destinationSource);
-        if (destinationSource.IsNotCloud()) Directory.CreateDirectory(Path.GetDirectoryName(to));
-        if (FileHelpers.Copy(from, file.m_source, to, CloudStorageFileGrouping.SameFolder, destinationSource))
-          __state = to;
-        else
-          LogWarning($"Could not move the settings for {file.Name} to {destinationSource}");
-      }
-      catch (Exception ex)
-      {
-        LogWarning($"Could not move the settings for {file.Name}: {ex.Message}");
+        try
+        {
+          var from = SidecarIn(file.ChunkedDirectory, name);
+          if (!FileHelpers.Exists(from, file.m_source)) continue;
+          var to = SidecarIn(Path.GetDirectoryName(GetWorldBCFile(file.Name, destinationSource)), name);
+          if (destinationSource.IsNotCloud()) Directory.CreateDirectory(Path.GetDirectoryName(to));
+          if (FileHelpers.Copy(from, file.m_source, to, CloudStorageFileGrouping.SameFolder, destinationSource))
+            (__state ??= []).Add(to);
+          else
+            LogWarning($"Could not move the {name} for {file.Name} to {destinationSource}");
+        }
+        catch (Exception ex)
+        {
+          LogWarning($"Could not move the {name} for {file.Name}: {ex.Message}");
+        }
       }
     }
 
     [HarmonyPostfix, HarmonyPatch(nameof(SaveSystem.MoveSource))]
     private static void MoveSourcePostfix(SaveFile file, FileHelpers.FileSource destinationSource, bool __result,
-        string? __state)
+        List<string>? __state)
     {
       if (__state == null) return;
       if (__result)
@@ -139,13 +157,16 @@ public partial class BetterContinents
         Log($"Moved settings for {file.Name} to {destinationSource}");
         return;
       }
-      try
+      foreach (var path in __state)
       {
-        FileHelpers.Delete(__state, destinationSource);
-      }
-      catch (Exception ex)
-      {
-        LogWarning($"Could not clean up {__state} after a failed move: {ex.Message}");
+        try
+        {
+          FileHelpers.Delete(path, destinationSource);
+        }
+        catch (Exception ex)
+        {
+          LogWarning($"Could not clean up {path} after a failed move: {ex.Message}");
+        }
       }
     }
   }

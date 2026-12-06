@@ -47,7 +47,7 @@ internal static partial class Program
         Strip(big, "forestmap.png", 8193);
         lock (LogHandler.Lines) LogHandler.Lines.Clear();
         var large = BC.BetterContinentsSettings.Create();
-        C(edge.CompactMaps == atEdge && large.CompactMaps == over && edge.Version == 12 && large.Version == 12 && large.CompactMapsChoice == mode,
+        C(edge.CompactMaps == atEdge && large.CompactMaps == over && edge.Version == 13 && large.Version == 13 && large.CompactMapsChoice == mode,
           $"{mode}: 8192 px across is {(atEdge ? "compact" : "pictures")}, 8193 is {(over ? "compact" : "pictures")}");
         bool said = LogHandler.Has("[BetterContinents] Compact Maps is Auto and Forestmap") && LogHandler.Has("8193 x 1 pixels");
         bool warned = LogHandler.Has("[Warning] [BetterContinents] Compact Maps is Off, so this world keeps its maps as pictures although Forestmap")
@@ -121,7 +121,7 @@ internal static partial class Program
       {
         thrown = $"{e.GetType().Name}: {e.Message}";
       }
-      C(thrown == null && world is { CompactMaps: false, Version: 12 }, $"{mode}, the file {why}: a world is made, not compact" + (thrown == null ? "" : $" (it threw {thrown})"));
+      C(thrown == null && world is { CompactMaps: false, Version: 13 }, $"{mode}, the file {why}: a world is made, not compact" + (thrown == null ? "" : $" (it threw {thrown})"));
       C(thrown == null && Count("Cannot load image") == 1 && LogHandler.Has("forestmap.png"), $"{mode}, the file {why}: the log says the picture could not be loaded");
     }
     try

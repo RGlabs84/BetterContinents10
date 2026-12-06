@@ -44,8 +44,18 @@ public partial class BetterContinents
     // layer has painted points, and otherwise by the same regions made sooner (AltBiomeControl.TryGenerateSectors) unless
     // another mod patches the method; each replacement ends by calling GenerateAltBiomes, like vanilla.
     [HarmonyPrefix, HarmonyPatch(nameof(AltBiomeWorldData.GenerateSectors))]
-    private static bool GenerateSectorsPrefix(AltBiomeWorldData __instance) =>
-      !AltBiomeControl.TryGeneratePlantedSectors(__instance) && !AltBiomeControl.TryGenerateSectors(__instance);
+    private static bool GenerateSectorsPrefix(AltBiomeWorldData __instance)
+    {
+      // 0.11.0: no biome of the grid may be missing from the game's dictionary when the sectors are built (AltBiomeControl.GuardBiomeKeys). Only on a world that uses us.
+      if (AltBiomeControl.WorldEnabled)
+        AltBiomeControl.GuardBiomeKeys(__instance);
+      return !AltBiomeControl.TryGeneratePlantedSectors(__instance) && !AltBiomeControl.TryGenerateSectors(__instance);
+    }
+
+    // The last net under the guard: a KeyNotFoundException from the sector builder (the game's, or ours) is told and the world loads without alt biomes.
+    [HarmonyFinalizer, HarmonyPatch(nameof(AltBiomeWorldData.GenerateSectors))]
+    private static Exception? GenerateSectorsFinalizer(AltBiomeWorldData __instance, Exception? __exception) =>
+      AltBiomeControl.WorldEnabled ? AltBiomeControl.GuardSectorsFailure(__instance, __exception) : __exception;
 
     // AltBiomeWorldData.GenerateAltBiomes() - AltBiomeWorldData.cs:301. Called at the end of GenerateSectors
     // (:297) and by vanilla's "genloc alt" command (Terminal.cs:519).
@@ -159,6 +169,9 @@ public partial class BetterContinents
     [HarmonyPrefix, HarmonyPatch(nameof(WorldGenerator.GetBiomeSector), typeof(int), typeof(int), typeof(bool))]
     private static bool GetBiomeSectorGridPrefix(WorldGenerator __instance, int gridx, int gridy, ref BiomeSector __result)
     {
+      // 0.11.0: a world without Better Continents keeps the game's (and Expand World Size's own) lookup.
+      if (!Settings.EnabledForThisWorld)
+        return true;
       var data = __instance.m_world?.m_biomeData;
       if (data == null || data.Size == AltBiomeControl.VanillaGridSize)
         return true;

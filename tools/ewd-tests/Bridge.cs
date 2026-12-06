@@ -8,6 +8,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -23,7 +24,47 @@ internal static class Bridge
   {
     ["bridge173"] = ("/home/rohan/WubarrkCODING/libs-Tools/1.0/thirdparty/expand-world-data-2026-09-29/ExpandWorldData-1.73.0/ExpandWorldData.dll", "1.73"),
     ["bridge179"] = ("/home/rohan/WubarrkCODING/libs-Tools/1.0/thirdparty/expand-world-data-2026-10-26/ExpandWorldData-1.79.0/ExpandWorldData.dll", "1.79"),
+    // Expand World Data 1.82.0 (2026-11-25, built for Valheim 1.0.30, clean against it without the compatibility shims): the copy the lab verified, in libs-Tools.
+    ["bridge182"] = ("/home/rohan/WubarrkCODING/libs-Tools/1.0/thirdparty/expand-world-data-2026-11-25/ExpandWorldData-1.82.0/ExpandWorldData.dll", "1.82"),
+    ["bridge183"] = ("/home/rohan/WubarrkCODING/libs-Tools/1.0/thirdparty/expand-world-data-2026-11-25/ExpandWorldData-1.83.0/ExpandWorldData.dll", "1.83"),
   };
+
+  // Expand World Data 1.80.0 (New Dawn's) is not in libs-Tools: the lab (WastesWorldLab) downloaded the Thunderstore package, with the checksums it recorded. The zip is read as data
+  // (its DLLs extracted into the test's own folder, never run from there); a package that is not there or does not match its checksum is NOT ASSESSED, never skipped as a pass.
+  const string LabDownloads = "/home/rohan/WubarrkCODING/WastesWorldLab/downloads/";
+  public static string? PrepareDownloaded(string mode, string work)
+  {
+    if (mode != "bridge180")
+      return null;
+    var zip = LabDownloads + "EWD-1.80.0.zip";
+    var sums = LabDownloads + "SHA256SUMS.txt";
+    if (!File.Exists(zip) || !File.Exists(sums))
+      return $"{zip} or {sums} is not on this machine (the lab has not downloaded Expand World Data 1.80.0)";
+    var want = File.ReadAllLines(sums).Select(l => l.Split("  ")).FirstOrDefault(p => p.Length == 2 && p[1] == "EWD-1.80.0.zip")?[0];
+    string have;
+    using (var sha = System.Security.Cryptography.SHA256.Create())
+    using (var stream = File.OpenRead(zip))
+      have = string.Concat(sha.ComputeHash(stream).Select(b => b.ToString("x2")));
+    if (want == null || want != have)
+      return $"EWD-1.80.0.zip has sha256 {have}, the lab recorded {want ?? "nothing"}";
+    var dir = Path.Combine(work, "ewd180");
+    Directory.CreateDirectory(dir);
+    using (var archive = System.IO.Compression.ZipFile.OpenRead(zip))
+      foreach (var entry in archive.Entries.Where(e => e.FullName.EndsWith(".dll", StringComparison.Ordinal) && !e.FullName.Contains('/')))
+        entry.ExtractToFile(Path.Combine(dir, entry.Name), true);
+    var yaml = LabDownloads + "YamlDotNet-16.3.1.zip";
+    if (File.Exists(yaml))
+      using (var archive = System.IO.Compression.ZipFile.OpenRead(yaml))
+        foreach (var entry in archive.Entries.Where(e => e.FullName.EndsWith("YamlDotNet.dll", StringComparison.Ordinal)))
+          entry.ExtractToFile(Path.Combine(dir, "YamlDotNet.dll"), true);
+    Releases[mode] = (Path.Combine(dir, "ExpandWorldData.dll"), "1.80");
+    System.Runtime.Loader.AssemblyLoadContext.Default.Resolving += (context, name) =>
+    {
+      var path = Path.Combine(dir, name.Name + ".dll");
+      return File.Exists(path) ? context.LoadFromAssemblyPath(path) : null;
+    };
+    return null;
+  }
 
   [MethodImpl(MethodImplOptions.NoInlining)]
   public static void Run(string mode, string work)
@@ -42,6 +83,17 @@ internal static class Bridge
     Program.C(info != null && info.GetMethod("Set", BindingFlags.Public | BindingFlags.Static) != null, $"WorldInfo.Set found ({info?.FullName})");
     Program.C(manager != null && manager.GetMethod("TryGetBiome", BindingFlags.Public | BindingFlags.Static) != null, $"BiomeManager.TryGetBiome found ({manager?.FullName})");
     Program.C(ewd.GetType("ExpandWorldData.Api") != null, "Api found");
+
+    // The old full names: they resolve in a flat release and not after 1.79 moved the types (the break Better Continents 0.10.7 fixed, and still the one Expand World Size 1.45 and
+    // 1.46 have: tools/ewd-tests mode bridgeews). The proof line Better Continents logs names the types it resolved.
+    // (Expand World Data 1.82 put WorldInfo back in the flat namespace and left BiomeManager in ExpandWorldData.Biome: each type is judged by its own namespace)
+    bool infoFlat = info!.Namespace == "ExpandWorldData", managerFlat = manager!.Namespace == "ExpandWorldData";
+    Program.C((ewd.GetType("ExpandWorldData.WorldInfo") != null) == infoFlat && (ewd.GetType("ExpandWorldData.BiomeManager") != null) == managerFlat,
+      $"the old full names: ExpandWorldData.WorldInfo {(infoFlat ? "resolves" : "does not resolve")} and ExpandWorldData.BiomeManager {(managerFlat ? "resolves" : "does not resolve")} in {expected}");
+    LogHandler.Clear();
+    var proof = EWD.Bind(ewd, expected);
+    Program.C(proof.Contains($"WorldInfo = {info!.FullName},") && proof.Contains($"BiomeManager = {manager!.FullName}.") && LogHandler.Has("Applying compatibility") && !LogHandler.Has("[Warning]"),
+      $"the proof line names both types and says it applies: {proof}");
 
     // A later release that moves the type again is still found by name and member, when the type's name is unique.
     Program.C(EWD.FindType(ewd, "WorldInfo", "Set", "No.Such.Namespace") == info, "WorldInfo is found without its namespace");

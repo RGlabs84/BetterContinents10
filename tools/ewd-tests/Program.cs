@@ -44,7 +44,7 @@ internal sealed class LogHandler : ILogHandler
   public static void Clear() { lock (Lines) Lines.Clear(); }
 }
 
-internal static class Program
+internal static partial class Program
 {
   const string EwdDll = "/home/rohan/WubarrkCODING/libs-Tools/1.0/thirdparty/expand-world-data-2026-09-29/ExpandWorldData-1.73.0/ExpandWorldData.dll";
 
@@ -68,7 +68,7 @@ internal static class Program
     if (args.Length == 0)
     {
       int failed = 0;
-      foreach (var mode in new[] { "vanilla", "ewd", "bridge173", "bridge179" })
+      foreach (var mode in new[] { "vanilla", "ewd", "bridge173", "bridge179", "bridge180", "bridge182", "bridge183", "bridgesynth", "bridgeews", "wastes" })
       {
         using var child = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, mode) { UseShellExecute = false })!;
         child.WaitForExit();
@@ -115,8 +115,22 @@ internal static class Program
         Vanilla(work);
       else if (mode == "ewd")
         WithEwd(work);
+      else if (mode == "bridge180")
+      {
+        var missing = Bridge.PrepareDownloaded(mode, work);
+        if (missing != null)
+          System.Console.WriteLine("  NOT ASSESSED Expand World Data 1.80.0: " + missing);
+        else
+          Bridge.Run(mode, work);
+      }
       else if (Bridge.Releases.ContainsKey(mode))
         Bridge.Run(mode, work);
+      else if (mode == "bridgesynth")
+        BridgeSynth();
+      else if (mode == "bridgeews")
+        BridgeEws();
+      else if (mode == "wastes")
+        WastesMode(work);
       else
         throw new ArgumentException("unknown mode " + mode);
     }

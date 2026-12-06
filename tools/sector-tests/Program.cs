@@ -57,6 +57,7 @@ internal static partial class Program
 
   private static int Main(string[] args)
   {
+    System.Console.WriteLine(ZdoStatics.Apply());   // Valheim 1.0.30: ZDO's static constructor makes an engine call
     // BetterContinents.dll asks for BepInEx's HarmonyX 0Harmony (2.9), which cannot start on .NET 8; Lib.Harmony has the
     // same name and the API it touches. The game's and BepInEx's assemblies resolve from libs-Tools, read only.
     var libs = LibsTools;

@@ -135,9 +135,12 @@ public partial class BetterContinents
     // a number: one read as 12 is saved as 12, any older one as 11, as always; with a number there, that number is the
     // version every world is saved in and sent in (Serialize). Better Continents 0.9 reads a version 12 world as a version 11
     // one, and one with compact maps as vanilla (it stops at their tiles) without saving over its settings.
-    public const int MaxVersion = 12;
+    public const int MaxVersion = 13;
     internal const int KeyedVersion = 11;
     internal const int UnifiedVersion = 12;
+    // 13 is the same keyed format as 12, for a world made since 0.11.0, with the ring fixes (RingFixes): the Ashlands' terrain follows the layout and its coast the world's radius
+    // (docs/RIM-AND-POLES.md, F1 and F2). A version 12 world keeps the terrain it had, bit for bit; a reader that knows only 12 reads a 13 as a 12 (every test on the version is ">=").
+    internal const int RingsVersion = 13;
 
     // The version these settings are saved with when Override version says nothing.
     internal int SavedVersion => Math.Max(Version, KeyedVersion);
@@ -151,6 +154,11 @@ public partial class BetterContinents
     // (WorldSizeHelper.Layout). A world made since 0.10; an older one keeps vanilla's layout, and World Size moves only its
     // edge. Expand World Size, when installed, lays out every world itself (BetterContinents.LayoutGeometry).
     internal bool LayoutFollowsWorldSize => Version >= UnifiedVersion;
+
+    // Whether the Ashlands' terrain is laid out with the world (0.11.0): the width of its land (7500 m) and the band round its ring (1000 m) are scaled with the layout, as the ring
+    // already is, and its coast ramps from the world's radius + 150 m as in the game's own world (the game's 10150 m), where an older world ramps from the edge's total radius
+    // (WorldSizeHelper.GetAshlandsHeightTranspiler). Only a world made since 0.11.0 (version 13); every older world keeps its terrain.
+    internal bool RingFixes => Version >= RingsVersion;
 
     // How the heightmap's alpha is read: not at all without Heightmap Alpha; with it, blended on a world made since 0.10,
     // and as it always was (8-bit heights, the alpha unused) on an older one.

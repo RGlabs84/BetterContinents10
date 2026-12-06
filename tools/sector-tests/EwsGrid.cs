@@ -66,6 +66,27 @@ internal static partial class Program
       Check(BC.LastConnectionError is { } shown && shown.Contains("was saved with wide sectors") && shown.Contains("Expand World Size's save grid (2048 zones a side)") && shown.Contains("'TestWorld'") && shown.Contains("not loaded"),
         "the error the player is shown names the wide sectors and Expand World Size's grid");
       Check(Logged(at, "cannot be turned on", "Error"), "the log says the same as an error");
+      // 0.11.0 (found on the real New Dawn copy): a world WITHOUT Better Continents is not Better Continents' to refuse: Expand World Size's grid numbers its chunks past 64 x 64 by its
+      // own rule. The patch asks the world's settings first; a world that uses Better Continents keeps the refusal above.
+      ZNet.m_loadError = false;
+      BC.LastConnectionError = null;
+      WorldSectors.SessionStarts(hosted: true);
+      var savedSettings = BC.Settings;
+      try
+      {
+        BC.Settings = BC.BetterContinentsSettings.Disabled();
+        at = Lines;
+        WorldSectors.MappingLoadedOnWorld(harmony, WideChunks);
+        Check(!ZNet.m_loadError && BC.LastConnectionError == null && !WorldSectors.Active && !WorldSectors.ForcedBySave && NoHookPatched(owner) && !Logged(at, "cannot be turned on"),
+          "a world without Better Continents, a save with chunks beyond 64 x 64 and Expand World Size's grid in use: loaded, nothing refused, nothing patched");
+        BC.Settings = Wide(24000f, 500f);
+        WorldSectors.MappingLoadedOnWorld(harmony, WideChunks);
+        Check(ZNet.m_loadError && BC.LastConnectionError is { } again && again.Contains("was saved with wide sectors"), "a world that uses Better Continents: the same save is refused as before");
+      }
+      finally
+      {
+        BC.Settings = savedSettings;
+      }
       // A save with only the game's chunks loads.
       ZNet.m_loadError = false;
       BC.LastConnectionError = null;

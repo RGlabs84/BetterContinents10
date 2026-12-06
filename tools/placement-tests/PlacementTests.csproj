@@ -33,8 +33,14 @@
     <Reference Include="UnityEngine.CoreModule"><HintPath>$(LibsTools)1.0/client/UnityEngine.CoreModule.dll</HintPath></Reference>
     <Reference Include="UnityEngine.PhysicsModule"><HintPath>$(LibsTools)1.0/client/UnityEngine.PhysicsModule.dll</HintPath></Reference>
     <Reference Include="BepInEx"><HintPath>$(LibsTools)BepInEx.dll</HintPath></Reference>
+    <!-- Valheim 1.0.30 (Unity 6000.0.85): the engine types the tests use now live partly here; the 1.0.21 set did not have the file. -->
+    <Reference Include="UnityEngine.SharedInternalsModule" Condition="Exists('$(LibsTools)1.0/client/UnityEngine.SharedInternalsModule.dll')"><HintPath>$(LibsTools)1.0/client/UnityEngine.SharedInternalsModule.dll</HintPath></Reference>
   </ItemGroup>
   <ItemGroup>
     <None Include="fixtures/*" LinkBase="fixtures" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Valheim 1.0.30: ZDO's static constructor calls an engine method; the shared stub replaces it for the offline run. -->
+    <Compile Include="../_shared/ZdoStatics.cs" Link="ZdoStatics.cs" />
   </ItemGroup>
 </Project>

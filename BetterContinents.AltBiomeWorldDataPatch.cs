@@ -47,6 +47,8 @@ public partial class BetterContinents
     private static bool GetRandomPointByBiomePrefix(AltBiomeWorldData __instance, Heightmap.Biome biome,
         ref BiomePointCoordinate __result)
     {
+      if (!Settings.ShapesWorld)
+        return true;
       if (__instance.Biomes.TryGetValue(biome, out var info) && info.AllPoints.Count > 0)
         return true;
       // Prefer dry land: this stands in for a point the caller wanted above sea level.
@@ -96,6 +98,8 @@ public partial class BetterContinents
     private static bool GetRandomSectorByBiomePrefix(AltBiomeWorldData __instance, Heightmap.Biome biome,
         ref BiomeSector __result)
     {
+      if (!Settings.ShapesWorld)
+        return true;
       if (__instance.Biomes.TryGetValue(biome, out var info) && info.Sectors.Count > 0)
         return true;
       var fallback = __instance.Biomes.Values.FirstOrDefault(b => b.Sectors.Count > 0);

@@ -110,7 +110,7 @@ internal static partial class Program
     BC.ConfigMapSourceDir.Value = dir;
     BC.ConfigHeightmapAmount.Value = 1f;
     var values = WorldImport.DirectoryValues();
-    C(values != null && values.Get(BC.ConfigHeightmapAmount) == 81f && values.SettingsVersion == null, "Directory set to the folder: the new world's Heightmap Amount is 81 and its version the newest");
+    C(values != null && values.Get(BC.ConfigHeightmapAmount) == 81f && values.SettingsVersion == 12, "Directory set to the folder: the new world's Heightmap Amount is 81 and its version the export's own, 12");
     var created = BC.BetterContinentsSettings.Create();
     C(created.HeightmapAmount == 81f && created.HasHeightMap && created.Version == 12, $"a world made From Config with that Directory has Heightmap Amount 81 ({created.HeightmapAmount})");
     BC.ConfigMapSourceDir.Value = "";

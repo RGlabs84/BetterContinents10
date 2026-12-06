@@ -77,7 +77,7 @@ internal static partial class Tests
     // It saves and reads back with the world.
     var saved = made.Bytes(out int length);
     var reread = BC.BetterContinentsSettings.Load(new ZPackage(saved.Take(length).ToArray()));
-    C(reread.HasLayer && reread.Layer.Id == file.Id && reread.Version == 12, "the world's settings file holds it");
+    C(reread.HasLayer && reread.Layer.Id == file.Id && reread.Version == 13, "the world's settings file holds it");
     C(!NewWorldFrom(dir, enabled: false).HasLayer, "a world made with Better Continents off for it takes no layer");
     C(!BC.BetterContinentsSettings.Disabled().HasLayer, "nor does a Disabled one");
     var empty = Path.Combine(Work, "directory-without");

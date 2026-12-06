@@ -48,7 +48,7 @@ internal static partial class Tests
   public static byte[] SettingsBytes(BC.BetterContinentsSettings s, bool network, bool alt = true)
   {
     var pkg = new ZPackage();
-    s.Serialize(pkg, network, alt, 12);
+    s.Serialize(pkg, network, alt, Math.Max(12, s.SavedVersion));
     return pkg.GetArray();
   }
 

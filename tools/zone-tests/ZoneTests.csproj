@@ -34,4 +34,8 @@
     <Reference Include="UnityEngine.PhysicsModule"><HintPath>$(LibsTools)1.0/client/UnityEngine.PhysicsModule.dll</HintPath></Reference>
     <Reference Include="BepInEx"><HintPath>$(LibsTools)BepInEx.dll</HintPath></Reference>
   </ItemGroup>
+  <ItemGroup>
+    <!-- Valheim 1.0.30: ZDO's static constructor calls an engine method; the shared stub replaces it for the offline run. -->
+    <Compile Include="../_shared/ZdoStatics.cs" Link="ZdoStatics.cs" />
+  </ItemGroup>
 </Project>

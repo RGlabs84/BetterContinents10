@@ -41,11 +41,17 @@ internal static class SeaPatches
   /// vanilla's (made since 0.10), a heat map with a scale above 0, a biome map, or Expand World Size installed (or 'bc water force on'). A
   /// vanilla-size world without maps, and a world that keeps the game's terrain, are none, so no field is built for them.</summary>
   internal static bool Candidate(BetterContinentsSettings s) =>
-    s.ShapesWorld && (ForcedOn || s.HasBiomeMap || (s.HasHeatMap && s.HeatMapScale > 0f) || !LayoutGeometry(s).IsVanilla || ExpandWorldSizeSizes);
+    PoleFixes.SeaWanted || s.ShapesWorld && (ForcedOn || s.HasBiomeMap || (s.HasHeatMap && s.HeatMapScale > 0f) || !LayoutGeometry(s).IsVanilla || ExpandWorldSizeSizes);
+
+  /// <summary>Whether this machine needs the field of a candidate world: a machine with a screen draws it; one without (a dedicated server, -nographics) needs it only where it decides the FELT
+  /// waves (the calm half: a BC world), not where the pole fixes ask the game's own function (a plain stretched world) or where nothing is drawn.</summary>
+  internal static bool NeededHere(BetterContinentsSettings s) => !PoleFixes.Headless || FeltCandidate(s);
 
   /// <summary>Why a world's sea is, or is not, a candidate, in words.</summary>
   internal static string Why(BetterContinentsSettings s)
   {
+    if (PoleFixes.SeaWanted)
+      return $"Expand World Size stretches this world by {PoleFixes.Stretch:0.###} (the pole fixes), so its rings are not the game's circles";
     if (!s.ShapesWorld)
       return s.EnabledForThisWorld ? "this world keeps the game's own terrain" : "Better Continents is off for this world, or no world is loaded";
     if (ForcedOn)
@@ -57,6 +63,11 @@ internal static class SeaPatches
     if (ExpandWorldSizeSizes) reasons.Add("Expand World Size");
     return reasons.Count > 0 ? "the world has " + string.Join(", ", reasons) : "a vanilla-size world without maps: the game's own sea";
   }
+
+  /// <summary>Whether BC's sea field also decides the waves that are felt and drawn by the game's own water code (the two prefixes below). Not on a plain stretched world (the pole
+  /// fixes): there the felt fade is the game's own function asked at real / stretch (PoleFixes.DeepNorthWaveFadePrefix), the same on a dedicated server, which builds no field, and on every
+  /// client; the field only draws the shader's circles.</summary>
+  internal static bool FeltCandidate(BetterContinentsSettings s) => !PoleFixes.Active && Candidate(s);
 
   // ---- the two felt patches ---------------------------------------------------------------------------------------
 
@@ -128,8 +139,8 @@ internal static class SeaPatches
     // Leaving the world (the main menu, a world BC does not shape) ends the force.
     if (!settings.ShapesWorld)
       ForcedOn = false;
-    pending = Candidate(settings);
-    state = pending ? "the field is waiting to be built" : "off: " + Why(settings);
+    pending = Candidate(settings) && NeededHere(settings);
+    state = pending ? "the field is waiting to be built" : Candidate(settings) ? "off: this machine draws nothing, and the felt waves do not ask the field here" : "off: " + Why(settings);
     if (pending)
       NoteForeignPatches();
   }
@@ -146,7 +157,12 @@ internal static class SeaPatches
     bool dedicated = net != null && net.IsDedicated();
     if (dedicated && !waterStarted)
       return;
-    Start(BetterContinents.Settings, !dedicated && SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null);
+    if (!NeededHere(BetterContinents.Settings))
+    {
+      pending = false;
+      return;
+    }
+    Start(BetterContinents.Settings, !dedicated && !PoleFixes.NoGraphics());
   }
 
   // The radius the field in flight, or ready, was started for.
@@ -262,6 +278,13 @@ internal static class SeaPatches
       GameDeep = GameDeep,
       GameHot = GameHot,
     };
+    if (PoleFixes.SeaWanted)
+    {
+      // A plain Expand World Size world: the world's rings are the game's at real / stretch (the biome's own), where the shader draws the game's at real metres.
+      float stretch = PoleFixes.Stretch;
+      input.Deep = (x, z) => PoleFixes.IsDeepnorthReal(x, z, stretch);
+      input.Hot = (x, z) => WorldGenerator.GetAshlandsOceanGradient(x / stretch, z / stretch) > 0f;
+    }
     if (OthersPatch(AccessTools.Method(typeof(WorldGenerator), nameof(WorldGenerator.IsDeepnorth), [typeof(float), typeof(float)]))
         || hot && OthersPatch(AccessTools.Method(typeof(WorldGenerator), nameof(WorldGenerator.GetAshlandsOceanGradient), [typeof(float), typeof(float)])))
       input.Workers = 1;
@@ -274,6 +297,11 @@ internal static class SeaPatches
   /// edge drop-off off.</summary>
   internal static float FieldRadius(BetterContinentsSettings settings)
   {
+    if (PoleFixes.SeaWanted)
+    {
+      float ews = BiomeUpgrade.Game.ModBridge.EwsTotalRadius();
+      return SeaField.ClampRadius(ews > 0f ? ews : 10500f * PoleFixes.Stretch);
+    }
     float radius = settings.DisableMapEdgeDropoff ? Geometry.TotalRadius : WorldSectors.Reach(settings, ExpandWorldSizeGeometry);
     if (!(radius > 0f))
       radius = Geometry.TotalRadius;

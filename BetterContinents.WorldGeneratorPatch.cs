@@ -396,6 +396,26 @@ public partial class BetterContinents
             return false;
         }
 
+        // The upgrade overlay (BiomeOverlayStore): where BiomeUpgrade says the ground is not explored and the overlay's region holds the position, the land
+        // biome the world has there becomes the overlay's. The sea, the Ashlands and the Deep North stay (the Wastes' own yaml keeps them too: expand_world_wastes.yaml).
+        public static void GetBiomeOverlayPostfix(float wx, float wy, ref Heightmap.Biome __result)
+        {
+            try
+            {
+                var biome = __result;
+                if (biome == Heightmap.Biome.None || biome == Heightmap.Biome.Ocean || biome == Heightmap.Biome.AshLands || biome == Heightmap.Biome.DeepNorth)
+                    return;
+                // The overlay's region and the gate are in real metres (BiomeApi, CoversPoint); the arguments are what Expand World Size's prefix left, real / stretch.
+                float scale = BiomeUpgrade.Game.Runtime.CoordinateScale;
+                if (BiomeOverlayStore.TryBiome(wx * scale, wy * scale, out var overlay))
+                    __result = overlay;
+            }
+            catch (System.Exception)
+            {
+                // On a heightmap builder thread an exception hangs the game; the biome the world had stays.
+            }
+        }
+
         public static bool AddRiversPrefix(ref float __result, float h)
         {
             __result = h;

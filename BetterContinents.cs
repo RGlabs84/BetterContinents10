@@ -1,4 +1,4 @@
-// Modified by Wubarrk on 2026-09-22 for Valheim 1.0.15 support (0.8.0) and alt-biome planting (0.8.1), and on 2026-09-24 for world export and import (0.9.0), and on 2026-09-25 for version-agnostic wording (0.9.1), and on 2026-09-27 for map mod compatibility (0.9.2), and on 2026-09-29 for Expand World Data biomes (0.9.3), and on 2026-10-04 for the unifying refactor (0.10.0), and on 2026-10-06 for 16k worlds (0.10.3), and on 2026-10-07 for baked placements (0.10.4), and on 2026-10-13 for BC's own water (0.10.5), and on 2026-10-13 for the forced genloc (0.10.5), and on 2026-10-13 for lakes and clearing (0.10.5), and on 2026-10-26 for Upgrade World compatibility (0.10.7).
+// Modified by Wubarrk on 2026-09-22 for Valheim 1.0.15 support (0.8.0) and alt-biome planting (0.8.1), and on 2026-09-24 for world export and import (0.9.0), and on 2026-09-25 for version-agnostic wording (0.9.1), and on 2026-09-27 for map mod compatibility (0.9.2), and on 2026-09-29 for Expand World Data biomes (0.9.3), and on 2026-10-04 for the unifying refactor (0.10.0), and on 2026-10-06 for 16k worlds (0.10.3), and on 2026-10-07 for baked placements (0.10.4), and on 2026-10-13 for BC's own water (0.10.5), and on 2026-10-13 for the forced genloc (0.10.5), and on 2026-10-13 for lakes and clearing (0.10.5), and on 2026-10-26 for Upgrade World compatibility (0.10.7), and on 2026-11-01 for the Valheim 1.0 minimap cache world version (0.10.8, published), and on 2026-11-24 for the BiomeUpgrade host and the ring fixes (0.11.0).
 
 using System;
 using System.Collections;
@@ -17,6 +17,8 @@ using Debug = UnityEngine.Debug;
 namespace BetterContinents;
 
 [BepInPlugin("BetterContinents", ModInfo.Name, ModInfo.Version)]
+// 0.11.0: the biome upgrade core is part of this assembly (Upgrade/, namespace BiomeUpgrade.*), started from Awake. There is no plugin of its own and so no GUID to depend on:
+// no [BepInDependency] either way, which also rules out the soft-dependency cycle that stopped BepInEx 5.4 from loading any plugin when BiomeUpgrade and this mod each named the other.
 public partial class BetterContinents : BaseUnityPlugin
 {
 #nullable disable
@@ -299,6 +301,17 @@ public partial class BetterContinents : BaseUnityPlugin
         // The patches that follow the baked layer (the vegetation mask, the ground) switch when it is replaced.
         BakedLayerStore.Changed += (_, _, _) => PatchLayerToggles();
         HarmonyInstance.PatchAll();
+        // The biome upgrade core (Upgrade/): its own Harmony instance, its patches applied by hand (never by PatchAll above), then this mod's host for it.
+        BiomeUpgrade.Game.UpgradeCore.Start(Logger);
+        try
+        {
+            if (BiomeUpgrade.Game.UpgradeCore.Active)
+                BcUpgradeHost.Register();
+        }
+        catch (Exception e)
+        {
+            LogError($"Biome upgrade: could not register Better Continents as a host of the upgrade core: {e}");
+        }
         // The sign of life of the game's location generation, for 'bc genloc' (each patch in a try of its own: it never stops the ones above).
         Genloc.Install(HarmonyInstance);
         LogAltBiomePatches();
@@ -341,6 +354,25 @@ public partial class BetterContinents : BaseUnityPlugin
         }
         try
         {
+            // After every plugin's Awake: what the upgrade core found of Expand World Data and Size.
+            BiomeUpgrade.Game.UpgradeCore.Announce();
+        }
+        catch (Exception e)
+        {
+            LogError($"Biome upgrade announce failed: {e}");
+        }
+        try
+        {
+            // 0.11.0: with Jotunn installed, its version panel names Better Continents where the join gate refuses a player (by reflection; nothing without Jotunn).
+            JotunnCompat.Run();
+            ModCompat130.Run();
+        }
+        catch (Exception e)
+        {
+            LogError($"Jotunn compatibility failed: {e}");
+        }
+        try
+        {
             TarnCompat.Run();
         }
         catch (Exception e)
@@ -379,6 +411,11 @@ public partial class BetterContinents : BaseUnityPlugin
         LakeStreamer.Tick();
         // A forced genloc (bc genloc) that is running: has its slot emptied, or died, or the world gone (Genloc).
         Genloc.Tick();
+        // The upgrade core's finished planning jobs and its on-screen notice.
+        BiomeUpgrade.Game.UpgradeCore.Tick();
+        // Expand World Size's stretch can arrive after a client's DynamicPatch: the pole fixes follow it.
+        PoleFixes.Tick();
+        PoleShaderSwap.Tick();
     }
 
     // One line at startup that says whether the 0.8.1 world-generation fixes are bound, so a server log shows it
@@ -449,6 +486,9 @@ public partial class BetterContinents : BaseUnityPlugin
         [HarmonyPrefix, HarmonyPatch(nameof(Minimap.GenerateWorldMap))]
         private static bool GenerateWorldMapPrefix(Minimap __instance)
         {
+            // 0.11.0: a world without Better Continents draws its minimap as the game (and Expand World Data) do.
+            if (!Settings.EnabledForThisWorld)
+                return true;
             // After one failure, vanilla draws the map for the rest of the session. Minimap.Update calls
             // GenerateWorldMap every frame until a call succeeds, and retrying the threaded version there would
             // redo the whole map and log the same error on every frame.
@@ -531,6 +571,9 @@ public partial class BetterContinents : BaseUnityPlugin
     {
         static bool Prefix(Minimap __instance, int worldSeed, ref bool __result)
         {
+            // 0.11.0: the game's own cache check for a world without Better Continents.
+            if (!Settings.EnabledForThisWorld)
+                return true;
             __result = TryLoadMinimapTextureData(__instance, worldSeed);
             return false;
         }
@@ -542,7 +585,7 @@ public partial class BetterContinents : BaseUnityPlugin
                 || !File.Exists(obj.m_cachedMinimapBiomeTexturePath)
                 || !File.Exists(obj.m_cachedMinimapHeightTexturePath)
                 || !File.Exists(obj.m_cachedMinimapMetaPath)
-                || Version.World.DeepNorth != ZNet.World.m_worldVersion)
+                || Version.World.CheatCleanSlate != ZNet.World.m_worldVersion)
             {
                 return false;
             }

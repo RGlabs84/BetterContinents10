@@ -5,6 +5,7 @@
         <ItemGroup>
           <InputAssemblies Include="$(TargetPath)" />
           <InputAssemblies Include="$(TargetDir)SixLabors.ImageSharp.dll" />
+          <InputAssemblies Include="$(TargetDir)AssetsTools.NET.dll" />
           <!-- Since the move to netstandard2.1 (Valheim 1.0 / Unity 6), Span and friends come from the
                framework itself rather than from shim packages, so these may no longer be copied to the
                output directory. ILRepack fails on a listed input that does not exist, so each is merged
@@ -16,6 +17,6 @@
           <InputAssemblies Include="$(TargetDir)System.Numerics.Vectors.dll" Condition="Exists('$(TargetDir)System.Numerics.Vectors.dll')" />
           <InputAssemblies Include="$(TargetDir)System.Text.Encoding.CodePages.dll" Condition="Exists('$(TargetDir)System.Text.Encoding.CodePages.dll')" />
         </ItemGroup>
-        <ILRepack Parallel="true" DebugInfo="false" Internalize="true" InputAssemblies="@(InputAssemblies)" OutputFile="$(TargetPath)" TargetKind="SameAsPrimaryAssembly" LibraryPath="$(OutputPath)" />
+        <ILRepack Parallel="true" DebugInfo="true" Internalize="true" InputAssemblies="@(InputAssemblies)" OutputFile="$(TargetPath)" TargetKind="SameAsPrimaryAssembly" LibraryPath="$(OutputPath)" />
     </Target>
 </Project>

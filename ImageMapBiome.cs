@@ -340,7 +340,8 @@ internal class ImageMapBiome() : ImageMapBase
         foreach (var biome in used.Where(b => BiomeRegistry.IsSingleBit(b) && !BiomeRegistry.IsVanilla(b) && !colours.ContainsKey(b)).OrderBy(b => (uint)b).ToList())
         {
             bool Free(Color32 c) => !colours.Values.Any(o => o.r == c.r && o.g == c.g && o.b == c.b);
-            var own = AddedExportColor(biome);
+            // A registered biome (BiomeApi) is written in its registered colour, so the picture reads back the same with or without a legend entry.
+            var own = BiomeApi.TryGetColour(biome, out var registered) ? registered : AddedExportColor(biome);
             var candidates = new[] { own }.Concat(Enumerable.Range(0, AddedBiomeColors.Length).Select(AddedBiomeColor));
             colours[biome] = candidates.Where(Free).DefaultIfEmpty(own).First();
         }
@@ -365,6 +366,8 @@ internal class ImageMapBiome() : ImageMapBase
         st.Start();
 
         var colorMapping = new Dictionary<Color32, Heightmap.Biome>(new Color32Comparer());
+        // The biomes a mod registered (BiomeApi.RegisterBiome) that the legend does not list, each read from pixels of exactly its colour; null, as nearly always, when there are none.
+        var registered = BiomeApi.LegendExtras(Colors);
         // The legend's colours, then those of skipped entries, which read as None.
         var candidates = Colors.Select(d => (Biome: d.Key, Color: d.Value))
             .Concat(Unresolved.Select(u => (Biome: Heightmap.Biome.None, u.Color))).ToList();
@@ -398,7 +401,7 @@ internal class ImageMapBiome() : ImageMapBase
                         var color = Convert(pixel);
                         if (!colorMapping.TryGetValue(color, out var biome))
                         {
-                            biome = Nearest(color, candidates);
+                            biome = registered != null && registered.TryGetValue(color, out var exact) ? exact : Nearest(color, candidates);
                             colorMapping.Add(color, biome);
                         }
                         b = BiomeRegistry.ToByte(biome);

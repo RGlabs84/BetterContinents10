@@ -145,8 +145,10 @@ internal static partial class Tests
     }
     C(compared == 20000 && differing == 0, $"RotationAfterSave equals the game's save and load for 20,000 angles ({differing} differ)");
     var cut = BakeMath.RotationAfterSave(0f, 37.3217f, 0f);
-    C(cut.X == 0f && cut.Y == 37f && cut.Z == 0f, "a yaw of 37.3217 is saved as 37.0 (half degrees, cut)");
-    C(BakeMath.RotationAfterSave(0.3f, 0.2f, 0.4f) == (0f, 0f, 0f), "a rotation within half a degree of none is not saved");
+    C(cut.X == 0f && cut.Y == 37.5f && cut.Z == 0f, "a yaw of 37.3217 is saved as 37.5 (Valheim 1.0.30 rounds to the nearest half degree; 1.0.21 cut it to 37.0)");
+    C(BakeMath.RotationAfterSave(0.2f, 0.1f, 0.2f) == (0f, 0f, 0f), "a rotation within a quarter degree of none is not saved");
+    C(BakeMath.RotationAfterSave(0.3f, 0.2f, 0.4f) == (0.5f, 0f, 0.5f), "0.3 and 0.4 degrees round to 0.5 and are saved (1.0.30 rounds: 1.0.21 dropped them)");
+    C(BakeMath.RotationAfterSave(359.9f, 0f, 0f) == (0f, 0f, 0f), "359.9 degrees rounds to 360 = none, modulo 720 half degrees");
   }
 
   private static PieceCopy BakeCopyAt(int prefab, float x, float y, float z, float ry = 0f, float rx = 0f, float rz = 0f) =>
@@ -162,19 +164,20 @@ internal static partial class Tests
     C(!BakeMath.SamePlace(copy, 77, 100.5f, 31.262f, -200.75f, 0f, 37.3217f, 0f), "12 mm up: not (a piece above another is another)");
     C(!BakeMath.SamePlace(copy, 78, 100.5f, 31.25f, -200.75f, 0f, 37.3217f, 0f), "another prefab: not");
     C(BakeMath.SamePlace(copy, 77, 100.5f, 31.25f, -200.75f, 0f, 37.4f, 0f), "0.08 degrees off: the same");
-    C(!BakeMath.SamePlace(copy, 77, 100.5f, 31.25f, -200.75f, 0f, 37.5f, 0f), "0.18 degrees off: not, though it is nearer the half degree the save keeps");
+    C(BakeMath.SamePlace(copy, 77, 100.5f, 31.25f, -200.75f, 0f, 37.5f, 0f), "0.18 degrees off, but 37.5 is the half degree the save keeps (1.0.30 rounds): the same");
+    C(!BakeMath.SamePlace(copy, 77, 100.5f, 31.25f, -200.75f, 0f, 37.7f, 0f), "0.38 degrees off: not");
     var saved = BakeMath.RotationAfterSave(0f, 37.3217f, 0f);
-    C(BakeMath.SamePlace(copy, 77, 100.5f, 31.25f, -200.75f, saved.X, saved.Y, saved.Z), "after a save and a load (37.0): the same");
+    C(BakeMath.SamePlace(copy, 77, 100.5f, 31.25f, -200.75f, saved.X, saved.Y, saved.Z), "after a save and a load (37.5): the same");
     C(!BakeMath.SamePlace(copy, 77, 100.5f, 31.25f, -200.75f, 0f, 90f, 0f), "another way round: not (two beams on one pivot are two pieces)");
     var wrap = BakeCopyAt(5, 0f, 0f, 0f, 359.97f);
     C(BakeMath.SamePlace(wrap, 5, 0f, 0f, 0f, 0f, 0.02f, 0f), "359.97 and 0.02 are 0.05 degrees apart");
     var tiltedCopy = BakeCopyAt(6, 1f, 2f, 3f, 20f, 10.3f, 0.4f);
     var tiltedSaved = BakeMath.RotationAfterSave(10.3f, 20f, 0.4f);
     C(BakeMath.SamePlace(tiltedCopy, 6, 1f, 2f, 3f, tiltedSaved.X, tiltedSaved.Y, tiltedSaved.Z), "a tilted piece after a save: the same");
-    var slight = BakeCopyAt(7, 1f, 2f, 3f, 20f, 0.7f, 0.3f);
-    var slightSaved = BakeMath.RotationAfterSave(0.7f, 20f, 0.3f);
+    var slight = BakeCopyAt(7, 1f, 2f, 3f, 20f, 0.2f, 0.2f);
+    var slightSaved = BakeMath.RotationAfterSave(0.2f, 20f, 0.2f);
     C(slightSaved.X == 0f && slightSaved.Z == 0f && BakeMath.SamePlace(slight, 7, 1f, 2f, 3f, slightSaved.X, slightSaved.Y, slightSaved.Z),
-      "a slight tilt the save drops (under one degree) is still the same piece after the load");
+      "a slight tilt the save drops (under a quarter degree) is still the same piece after the load");
   }
 
   private static int BakeKey(string name) => name.GetStableHashCode();

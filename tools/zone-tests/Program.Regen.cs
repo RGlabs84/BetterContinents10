@@ -196,6 +196,31 @@ internal static partial class Program
     C(started.Count == 2 && started[1] == null && said.Count == 2, "and plain 'bc regen' still goes to it");
     BC.ConfigDebugResetCommand.Value = "";
 
+    // 0.11.0: a biome change re-terrains explored land, and 'bc regen' says so (before anything starts) when the world holds an upgrade overlay; not otherwise for vanilla biomes.
+    said.Clear();
+    started.Clear();
+    ZoneRegen.RunCommand("dry biome=Meadows", said.Add, started.Add);
+    C(said.Count == 0 && started.Count == 1, "no warning for a vanilla biome on a world with no overlay (the words behave as before)");
+    BiomeOverlayStore.Set(BiomeOverlay.FromMask("Plains", 21000f, 4, (c, r) => true), null, null);
+    try
+    {
+      ZoneRegen.RunCommand("dry biome=Meadows", said.Add, started.Add);
+      ZoneRegen.RunCommand("", said.Add, started.Add);
+      C(said.Count == 2 && said.All(l => l == ZoneRegen.BiomeChangeWarning) && started.Count == 3 && started[1]!.Dry && started[2] == null,
+        "with an upgrade overlay in the world the warning comes first, for a dry run and for a whole regen, and the run still starts with its filter");
+      C(ZoneRegen.BiomeChangeWarning.Contains("re-terrains explored land") && ZoneRegen.BiomeChangeWarning.Contains("protections") && ZoneRegen.BiomeChangeWarning.Contains("tombstones")
+        && ZoneRegen.BiomeChangeWarning.Contains("Back the world up"), "it says explored land is re-terrained, that the protections stay (built or worked on, tombstones, players, locations) and to back up");
+      BC.ConfigDebugResetCommand.Value = "zones_reset start";
+      said.Clear();
+      ZoneRegen.RunCommand("dry biome=Meadows", said.Add, started.Add);
+      C(said.Count == 1 && said[0].Contains("takes no filters"), "a refusal (a console command in Debug Reset Command) comes before any warning: nothing starts, nothing to warn about");
+      BC.ConfigDebugResetCommand.Value = "";
+    }
+    finally
+    {
+      BiomeOverlayStore.Set(null, null, null);
+    }
+
     // Through GameUtils: the filter reaches the filtered request, the plain one the old.
     var events = new List<string>();
     GameUtils.RunConsoleCommand = command => events.Add("run " + command);
