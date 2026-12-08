@@ -1,4 +1,4 @@
-﻿// Modified by Wubarrk on 2026-09-22 for Valheim 1.0.15 support (0.8.0) and alt-biome planting (0.8.1), and on 2026-09-24 for world export and import (0.9.0), and on 2026-10-04 for the unifying refactor (0.10.0), and on 2026-10-06 for the New World panel's emblem (0.10.1), and on 2026-10-07 for 16k worlds (0.10.3), and on 2026-10-07 for baked placements (0.10.4).
+﻿// Modified by Wubarrk on 2026-09-22 for Valheim 1.0.15 support (0.8.0) and alt-biome planting (0.8.1), and on 2026-09-24 for world export and import (0.9.0), and on 2026-10-04 for the unifying refactor (0.10.0), and on 2026-10-06 for the New World panel's emblem (0.10.1), and on 2026-10-07 for 16k worlds (0.10.3), and on 2026-10-07 for baked placements (0.10.4), and on 2026-12-07 for the studio's 9L localization (0.12.0).
 
 using System;
 using System.Collections.Generic;
@@ -59,11 +59,27 @@ public class Presets
   private List<string> presets = [];
   private const string Disabled = "Disabled";
   private const string FromConfig = "From Config";
+  // The caption the prefab was built with (BCPresetPrefab.prefab): found by its text, so a new prefab with another caption simply keeps its own.
+  private const string PrefabLabel = "Better Continents Preset";
+
+  /// <summary>The game's language was set up (BcLocalization.Apply): the panel's caption and the dropdown's "Disabled" and "From Config" follow it. The values the config and the
+  /// code compare ("Disabled", "From Config") stay English; only what the player reads changes.</summary>
+  internal static void OnLanguageChanged() => Active?.Relabel(refresh: true);
+
+  private void Relabel(bool refresh = false)
+  {
+    if (presetLabel != null)
+      presetLabel.text = BcText.L("bc_newworld_label");
+    if (refresh && dropdown != null)
+      Refresh();
+  }
 
 #nullable disable
   private Dropdown dropdown;
   private GameObject previewPanel;
   private RawImage previewImage;
+  // The panel's own caption, "Better Continents Preset" in the asset bundle's prefab: given the player's language in InitUI and when it changes.
+  private Text presetLabel;
 
   private Texture2D logoIcon;
   private Texture2D settingsIcon;
@@ -170,6 +186,11 @@ public class Presets
     var item = Object.Instantiate(prefab, panel);
     item.FixReferences(typeof(Image));
 
+    foreach (var text in item.GetComponentsInChildren<Text>(true))
+      if (text.text == PrefabLabel)
+        presetLabel = text;
+    Relabel();
+
     previewPanel = item.transform.Find("MapPreview").gameObject;
     previewImage = previewPanel.GetComponentInChildren<RawImage>();
     previewPanel.SetActive(false);
@@ -228,8 +249,10 @@ public class Presets
 
   internal void Refresh()
   {
-    // The file name without ".BetterContinents" (UpTo(".") cut "My.World" to "My").
-    static string NameFromPath(string path) => Path.GetFileNameWithoutExtension(path).AddSpacesToWords();
+    // The file name without ".BetterContinents" (UpTo(".") cut "My.World" to "My"). The two built-in choices are named in the player's language.
+    static string NameFromPath(string path) => path == Disabled ? BcText.L("bc_newworld_disabled")
+      : path == FromConfig ? BcText.L("bc_newworld_from_config")
+      : Path.GetFileNameWithoutExtension(path).AddSpacesToWords();
 
     // A failed listing leaves just the two built-in choices (it used to keep the old list and add them again).
     presets = [];

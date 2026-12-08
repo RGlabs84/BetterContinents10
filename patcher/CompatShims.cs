@@ -145,13 +145,16 @@ namespace BetterContinents.Compat
     public const string SwitchName = "Mod Compatibility For Valheim 1.0.30";
 
     /// <summary>The value of the switch in the text of BetterContinents.cfg: on unless a line `Mod Compatibility For Valheim 1.0.30 = false` is there (the file may not exist yet).</summary>
-    public static bool SwitchOn(string? cfgText)
+    public static bool SwitchOn(string? cfgText) => SwitchOn(cfgText, SwitchName);
+
+    /// <summary>The same for any switch of that file by its name (0.12.0: 'Claim Pole Fixes Early').</summary>
+    public static bool SwitchOn(string? cfgText, string switchName)
     {
       if (string.IsNullOrEmpty(cfgText)) return true;
       foreach (var raw in cfgText!.Split('\n'))
       {
         var line = raw.Trim();
-        if (line.StartsWith("#", StringComparison.Ordinal) || line.StartsWith(";", StringComparison.Ordinal) || !line.StartsWith(SwitchName, StringComparison.OrdinalIgnoreCase)) continue;
+        if (line.StartsWith("#", StringComparison.Ordinal) || line.StartsWith(";", StringComparison.Ordinal) || !line.StartsWith(switchName, StringComparison.OrdinalIgnoreCase)) continue;
         int eq = line.IndexOf('=');
         if (eq < 0) continue;
         return !string.Equals(line.Substring(eq + 1).Trim(), "false", StringComparison.OrdinalIgnoreCase);

@@ -1,4 +1,4 @@
-// Added by Wubarrk on 2026-09-22 for alt-biome planting (0.8.1), and on 2026-09-25 for version-agnostic wording (0.9.1), and on 2026-09-29 for Expand World Data biomes (0.9.3), and modified on 2026-10-04 for the unifying refactor (0.10.0), and on 2026-10-06 and 2026-10-07 for 16k worlds (0.10.3), and on 2026-10-07 for baked placements (0.10.4), and on 2026-10-13 for lakes and clearing (0.10.5).
+// Added by Wubarrk on 2026-09-22 for alt-biome planting (0.8.1), and on 2026-09-25 for version-agnostic wording (0.9.1), and on 2026-09-29 for Expand World Data biomes (0.9.3), and modified on 2026-10-04 for the unifying refactor (0.10.0), and on 2026-10-06 and 2026-10-07 for 16k worlds (0.10.3), and on 2026-10-07 for baked placements (0.10.4), and on 2026-10-13 for lakes and clearing (0.10.5), and on 2026-12-07 for the studio's 9L localization (0.12.0).
 
 using System;
 using System.Collections;
@@ -1823,7 +1823,7 @@ public partial class BetterContinents
       });
       try
       {
-        UI.Add("AltBiomeRebuild", () => UI.DisplayMessage("Better Continents: rebuilding alt-biome sectors ..."));
+        UI.Add("AltBiomeRebuild", () => UI.DisplayMessage(BcText.L("bc_plate_alt_rebuild")));
         yield return new WaitUntil(() => task.IsCompleted);
       }
       finally

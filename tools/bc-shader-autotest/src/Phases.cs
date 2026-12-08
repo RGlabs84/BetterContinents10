@@ -58,6 +58,12 @@ namespace BCShaderAutoTest
             if (loaded && !string.IsNullOrEmpty(want))
                 Check(got == want, "the version under test is the one built", $"loaded {got}, wanted {want}");
             Result("INFO", "graphics device", $"{SystemInfo.graphicsDeviceType} ({SystemInfo.graphicsDeviceVersion}) on {SystemInfo.graphicsDeviceName}; {Screen.width} x {Screen.height}");
+            if (MakeOnly)
+            {
+                Result("INFO", "mode", $"make the world \"{WorldName}\" with the seed \"{WorldSeed}\" and quit from the menu; the world is not entered and no shader check runs");
+                Result("INFO", "plugins loaded", string.Join(", ", BepInEx.Bootstrap.Chainloader.PluginInfos.Values.Select(i => i.Metadata.Name + " " + i.Metadata.Version).OrderBy(n => n)));
+                yield break;
+            }
             Check(PoleShaderSwap.Enabled != null && PoleShaderSwap.Enabled.Value, "'Pole Shader Swap (experimental)' is on in this profile", PoleShaderSwap.Enabled == null ? "the setting is not bound" : "value " + PoleShaderSwap.Enabled.Value);
             Check(PoleFixes.RegionsEnabled == null || PoleFixes.RegionsEnabled.Value, "'Pole Shader Regions' is on (its default)", PoleFixes.RegionsEnabled == null ? "not bound (taken as on)" : "value " + PoleFixes.RegionsEnabled.Value);
             yield break;
@@ -84,6 +90,8 @@ namespace BCShaderAutoTest
             yield return Sec(1.5f);
             fs.OnWorldNew();
             yield return Sec(2f);
+            // For the README (schema v4): the game's New World screen with Better Continents' box in it.
+            yield return ShotUi("n-new-world");
             string oldPreset = BC.ConfigSelectedPreset.Value, oldDirectory = BC.ConfigMapSourceDir.Value;
             string file = Path.Combine(WorldFolder(WorldName), "BetterContinents");
             float t0 = Time.realtimeSinceStartup;
@@ -101,6 +109,18 @@ namespace BCShaderAutoTest
             Check(waitOk, "the new world's Better Continents settings are written", waitOk ? $"{file} after {Time.realtimeSinceStartup - t0:0} s ({new FileInfo(file).Length:N0} bytes)" : "no settings file within 900 s");
             if (!waitOk) yield break;
             yield return Sec(2f);
+
+            if (MakeOnly)
+            {
+                // The world as the New World screen left it: its metadata and Better Continents' settings, no database. Nothing loads it here.
+                string folder = WorldFolder(WorldName);
+                var made = Directory.GetFiles(folder, "*", SearchOption.AllDirectories);
+                Result("INFO", "the world's folder", folder + ": " + string.Join(", ", made.Select(f => f.Substring(folder.Length + 1) + " (" + new FileInfo(f).Length.ToString("N0", IC) + ")")));
+                Check(made.Any(f => f.EndsWith(".fwl2", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".fwl", StringComparison.OrdinalIgnoreCase)), "the world's metadata file is written", string.Join(", ", made.Select(Path.GetFileName)));
+                Check(!made.Any(f => f.EndsWith(".db2", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".db", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".chunk", StringComparison.OrdinalIgnoreCase)), "the world has no database yet (it was never entered)", made.Length + " file(s)");
+                Check(ZNet.instance == null && Player.m_localPlayer == null, "still in the main menu", "no ZNet, no player");
+                yield break;
+            }
 
             // Into it without the menus.
             var profile = new PlayerProfile(CharacterFile, FileHelpers.FileSource.Local);
@@ -373,6 +393,49 @@ namespace BCShaderAutoTest
         static string LookName(PoleShaderRegions.Look look) => look == PoleShaderRegions.Look.Deep ? "Deep North" : look == PoleShaderRegions.Look.Ash ? "Ashlands" : "neither";
 
         // ------------------------------------------------------------------------------------------ P
+
+        // ---- W: who is in force (0.12.0) ----------------------------------------------------------------------------------------------------------------
+        // The world is one Better Continents shapes, with its looks by region. The three call sites, the rings and the size must be Better Continents', by the early patcher
+        // when it is installed; the two public APIs must say so; and with Expand World Data 1.86 beside it, its own swap must be held and its ring patches change nothing.
+        IEnumerator PhaseW()
+        {
+            bool patcher = Environment.GetEnvironmentVariable("BCSA_PATCHER") == "1";
+            bool withEwd = (Environment.GetEnvironmentVariable("BCSA_WITH") ?? "").IndexOf("ewd", StringComparison.OrdinalIgnoreCase) >= 0;
+            // The lines are said once the answer has been the same for two looks, a second apart.
+            yield return WaitFor(() => WorldApi.Describe(WorldApi.FixRings).Length > 0, 15f);
+            foreach (var fix in WorldApi.Fixes)
+                Result("INFO", "who is in force: " + fix, WorldApi.Owner(fix) + ": " + WorldApi.Describe(fix));
+            Check(PoleClaims.Sites == (patcher ? PoleClaims.All : 0), patcher ? "the preloader patcher claimed the three call sites in the game's assembly" : "no early claim (the patcher is not installed)", "sites " + PoleClaims.Sites);
+            Check(WorldApi.Owns(WorldApi.FixSnowPaint) && WorldApi.Owns(WorldApi.FixWeather), "Better Continents owns the snow paint and the weather",
+                WorldApi.Describe(WorldApi.FixSnowPaint) + " | " + WorldApi.Describe(WorldApi.FixWeather));
+            Check(WorldApi.Describe(WorldApi.FixWeather).Contains(patcher ? PoleClaims.ByEarlyPatcher : PoleClaims.ByTranspiler), "...by the " + (patcher ? "early patcher" : "transpilers that run first"), WorldApi.Describe(WorldApi.FixWeather));
+            Check(WorldApi.Owns(WorldApi.FixRings) && WorldSizeHelper.RingsHeld == WorldSizeHelper.RingFunctions, "Better Continents owns the rings: all seven functions read its numbers (GetAshlandsHeight too, in the game)",
+                $"{WorldSizeHelper.RingsHeld} of {WorldSizeHelper.RingFunctions}: {WorldApi.Describe(WorldApi.FixRings)}");
+            Check(!WorldApi.Fixes.Any(f => WorldApi.Describe(f).Contains("NOT Better Continents'") || WorldApi.Describe(f).Contains("CHECKED, AND WRONG")), "no fix says its claim failed or its check went wrong", string.Join(" | ", WorldApi.Fixes.Select(WorldApi.Describe)));
+            var s = BetterContinents.BetterContinents.Settings;
+            Check(WorldApi.InWorld && WorldApi.ShapesWorld && WorldApi.EnabledForWorld && WorldApi.WorldRadius == s.WorldSize && WorldApi.EdgeSize == s.EdgeSize && WorldApi.Stretch == 1f && WorldApi.SizeSource == WorldApi.OwnerBetterContinents,
+                "WorldApi: the world's own size, no stretch, sized by Better Continents", $"radius {WorldApi.WorldRadius}, edge {WorldApi.EdgeSize}, stretch {WorldApi.Stretch}, source {WorldApi.SizeSource}");
+            bool ringIsAnswer = WorldApi.TryGetRing(WorldApi.PoleDeepNorth, out float centre, out float radius, out float wobble, out float frequency);
+            Check(Mathf.Approximately(radius, 12000f * s.WorldSize / 10000f) && Mathf.Approximately(centre, -4000f * s.WorldSize / 10000f) && wobble == 100f && !ringIsAnswer,
+                "WorldApi.TryGetRing(deepnorth): the layout's ring with a wobble of 100 m, and false: this world's maps decide its Deep North, not the ring", $"{ringIsAnswer}: centre {centre}, radius {radius}, wobble {wobble}, frequency {frequency}");
+            // The shader API: the swap is on by region (phase S).
+            var covered = WorldRegionShader.API.CoveredShaders;
+            Check(WorldRegionShader.API.Mode == "regions" && WorldRegionShader.API.RingScale == 1f && covered.Count >= 4, "WorldRegionShader.API: mode 'regions', four shaders covered", $"mode {WorldRegionShader.API.Mode}, scale {WorldRegionShader.API.RingScale}, covered {string.Join(", ", covered)}");
+            var copy = WorldRegionShader.API.CurrentFor(PoleShaderSwap.TerrainShaderName);
+            var original = WorldRegionShader.API.GameShader(copy);
+            Check(copy != null && WorldRegionShader.API.IsCopy(copy) && original != null && original != copy && !WorldRegionShader.API.IsCopy(original) && original.name == copy.name,
+                "IsCopy / GameShader / CurrentFor: the ground's shader is a copy, its original is the game's own, and both carry the same name", copy == null ? "no copy" : $"copy {copy.GetInstanceID()}, original {(original == null ? "none" : original.GetInstanceID().ToString())}, name {copy.name}");
+            Check(WorldRegionShader.API.GroundRegionAt(0f, 20000f) == WorldRegionShader.API.RegionNone && WorldRegionShader.API.GroundRegionAt(0f, -20000f) == WorldRegionShader.API.RegionNone,
+                "GroundRegionAt: no ring look anywhere on the ground in the mode 'regions' (the fields The Wastes reads say 'the game's rings' here)", $"north {WorldRegionShader.API.GroundRegionAt(0f, 20000f)}, south {WorldRegionShader.API.GroundRegionAt(0f, -20000f)}");
+            if (withEwd)
+            {
+                var held = ForeignPoleSwaps.Swaps.ToList();
+                Check(held.Count == 1 && held[0].Configure != null && held[0].Held, "Expand World Data 1.86's own pole shader swap is found and held while Better Continents' is on", held.Count == 0 ? "not found" : $"{held[0].Label}: bound {held[0].Configure != null}, held {held[0].Held}");
+                Check(WorldApi.Owner(WorldApi.FixShaderSwap) == WorldApi.OwnerBetterContinents && ForeignPoleSwaps.ActiveOwner() == null, "one swap: Better Continents'", WorldApi.Describe(WorldApi.FixShaderSwap));
+                Check(WorldApi.Describe(WorldApi.FixRings).Contains("carries a copy of this fix"), "the rings' line names Expand World Data's copy", WorldApi.Describe(WorldApi.FixRings));
+            }
+            yield break;
+        }
 
         IEnumerator PhaseP()
         {

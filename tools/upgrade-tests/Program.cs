@@ -42,7 +42,11 @@ internal sealed class LogHandler : ILogHandler
 
 internal static partial class Program
 {
-  const string Libs = "/home/rohan/WubarrkCODING/libs-Tools";
+  // libs-Tools: the folder beside the mod's own (found by walking up from this program, so the suite runs wherever the tree is checked out: the Windows PC keeps the mods
+  // under WubarrkCODING\ValheimMods, the Linux box had them flat); the Linux box's path when that is not there. Up to 0.11.2 only the Linux path was tried, and on Windows the
+  // game's Steamworks assembly and the lab's Jotunn were never found: four checks failed for that reason alone.
+  const string LinuxLibs = "/home/rohan/WubarrkCODING/libs-Tools";
+  static readonly string Libs = LibsHere();
   internal static int checks, failures;
   internal static void C(bool ok, string what)
   {
@@ -59,6 +63,7 @@ internal static partial class Program
     {
       AppContext.BaseDirectory, Libs + "/1.0/client", Libs, Libs + "/BepInEx/core",
       "/home/rohan/.local/share/Steam/steamapps/common/Valheim/valheim_Data/Managed",
+      @"C:\Program Files (x86)\Steam\steamapps\common\Valheim\valheim_Data\Managed",
     };
     AssemblyLoadContext.Default.Resolving += (context, name) =>
     {

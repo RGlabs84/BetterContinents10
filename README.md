@@ -6,7 +6,7 @@
 [![Multiplayer Compatible](https://img.shields.io/badge/Multiplayer-Server_Synced-blue.svg)]()
 [![Framework](https://img.shields.io/badge/Requires-BepInEx-red.svg)]()
 [![Compatibility](https://img.shields.io/badge/Target-Valheim_1.0-brightgreen.svg)]()
-[![Version](https://img.shields.io/badge/Version-0.11.2-lightgrey.svg)]()
+[![Version](https://img.shields.io/badge/Version-0.12.0-lightgrey.svg)]()
 
 > *"The Allfather did not carve the Tenth Realm in a single stroke. With hammer and chisel, the jagged peaks were raised, deep fjords torn open, and ancient oceans poured into the abyss. Take up the chisel, Viking, and shape the continents to your will."*
 
@@ -15,55 +15,58 @@
 Whether you want to import a real-world map of Earth, recreate Middle-earth, sculpt realistic mountain ranges, or carve an unforgiving archipelago for a hardcore survival campaign, Better Continents makes it possible.
 
 <a id="world-region-shader-api"></a>
-## 🔌 For mod authors: `WorldRegionShader.API`
+## 🔌 For mod authors: `BetterContinents.WorldApi` and `WorldRegionShader.API`
 
-> **Status: a proposal (draft 2, 2026-12-06). The public API below is not in any release yet.** Better Continents 0.11.2 ships the machinery it would stand on, as internal classes. The full text, with the limits and the open questions, is **[docs/WORLD-REGION-SHADER-API.md](docs/WORLD-REGION-SHADER-API.md)**. Comments are welcome in this repository's issues.
+> **Status: released in 0.12.0 (version 1 of each).** The full contract, the way to call both without a reference to the DLL, and the calls for The Wastes, Expand World Size and Expand World Data are in **[docs/API.md](docs/API.md)**. The proposal the shader half grew from is [docs/WORLD-REGION-SHADER-API.md](docs/WORLD-REGION-SHADER-API.md). Comments are welcome in this repository's issues.
 
-Valheim's shaders draw the Deep North's snow look and the Ashlands' look by two circles that are numbers compiled into them. No material property or shader global can move them, so a mod that wants another look has to swap the shader, and only one swap can win. `WorldRegionShader.API` is one small static class, so that one mod owns that swap and every other mod can ask about it or have a say in it:
+**Ask, so that nobody has to copy.** A fix copied from one mod into another runs beside the original: two mods then patch the same call of the game, and the result depends on which patched first. Better Continents now holds its pole fixes whatever else is installed, and says through one small API who is in force, so that a mod with its own version of a fix can stand down, and a mod that needs a number can ask for it.
 
-| Layer | A mod can | Members |
+| Class | A mod can ask | Members |
 |:--|:--|:--|
-| **Identity** (ask) | learn whether a shader is a patched copy and which game shader it stands for, instead of matching names or reading private fields | `Version`, `Mode`, `Changed`, `CoveredShaders`, `IsCopy(shader)`, `GameShader(shader)`, `CurrentFor(gameShaderName)` |
-| **Regions** (say) | say where the world's Deep North and Ashlands looks are: a scaled ring, or a region for every point | `SetRingScale(owner, scale)`, `SetRegionSource(owner, regionAt, priority)`, `RegionAt(x, z)` |
-| **Objects** (join in) | get the same treatment for objects it spawns or draws itself | `ApplyRegion(root, region)`, `MaterialFor(material, region)` |
+| `BetterContinents.WorldApi` | the world's **size and stretch** | `WorldRadius`, `EdgeSize`, `TotalRadius`, `Stretch`, `SizeSource` |
+| | where the **Deep North and Ashlands** are, at a real position, by the world's own rules | `IsDeepNorth(x, z)`, `IsAshlands(x, z)` |
+| | each **ring's numbers** in real metres, and whether the ring is the world's answer or a map decides | `TryGetRing(pole, out centreZ, out radius, out wobble, out frequency)`, `PastRing(pole, x, z)` |
+| | **who is in force** for `snow-paint`, `weather`, `calm-sea`, `rings`, `world-size`, `shader-swap` | `Fixes`, `Owner(fix)`, `Owns(fix)`, `Describe(fix)` |
+| | the world's state | `InWorld`, `ShapesWorld`, `EnabledForWorld`, `FromServer`, `Changed` |
+| `WorldRegionShader.API` | whether a shader is a patched **copy**, and which game shader it stands for (a copy carries the game's name) | `Mode`, `Changed`, `CoveredShaders`, `IsCopy(shader)`, `GameShader(shader)`, `CurrentFor(name)` |
+| | which **look** a place gets now: none, the Deep North's, the Ashlands' | `RingScale`, `RegionAt(x, z)`, `GroundRegionAt(x, z)` |
+| | (to say, where the server allows it) where the looks go | `OverridesAllowed`, `SetRingScale(owner, scale)`, `SetRegionSource(owner, regionAt, priority)` |
+
+Every signature uses plain types, and the full type name is the contract, not the assembly. Everything is read only: a world's size, its rings and who owns a fix come from the world's own settings, which on a server are the server's and reach a player when they join. In the main menu, and on a world Better Continents has nothing to do with, every question is answered as the game itself would.
 
 ```csharp
-namespace WorldRegionShader;
-
-public static class API
-{
-  public const int Version = 1;
-  public static string Mode { get; }                       // "off", "scale 2.4" or "regions"
-  public static event Action Changed;                      // copies were loaded or given back
-
-  public static IReadOnlyList<string> CoveredShaders { get; }
-  public static bool IsCopy(Shader shader);
-  public static Shader GameShader(Shader shader);          // the game's own shader for a copy
-  public static Shader CurrentFor(string gameShaderName);
-
-  public const int RegionNone = 0, RegionDeepNorth = 1, RegionAshlands = 2;
-  public static void SetRingScale(string owner, float scale);
-  public static void SetRegionSource(string owner, Func<float, float, int> regionAt, int priority);
-  public static int RegionAt(float x, float z);
-
-  public static void ApplyRegion(GameObject root, int region);
-  public static Material MaterialFor(Material material, int region);
-}
-```
-
-Every signature uses plain types, and the full type name is the contract, not the assembly: a caller needs no reference to any DLL and does nothing when no host is installed.
-
-```csharp
+// once, after every plugin's Awake; behave exactly as before when the type is not there
 Type api = null;
 foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
-  if ((api = assembly.GetType("WorldRegionShader.API")) != null) break;   // whichever plugin hosts it
-if (api == null) return;                                                  // no host installed: nothing to do
-api.GetMethod("SetRingScale", new[] { typeof(string), typeof(float) })?.Invoke(null, new object[] { "expand_world_size", stretch });
+  if ((api = assembly.GetType("BetterContinents.WorldApi")) != null) break;
+if (api == null) return;                                   // not installed, or older than 0.12.0
+var owns = (Func<string, bool>)Delegate.CreateDelegate(typeof(Func<string, bool>), api.GetMethod("Owns", new[] { typeof(string) }));
+
+if (owns("calm-sea")) { /* Better Continents holds this fix on this world: do not apply your own */ }
 ```
 
-**What exists today, in 0.11.2** (internal, behind `Pole Shader Swap (experimental)`): the patcher that makes the copies on the player's machine from the player's own game files (nothing of Iron Gate's is shipped), the one-time cache, the swap and its restore, the ring scale, and the looks by region with a soft, wandering edge. Seen in a game on Direct3D 11, Direct3D 12 and Vulkan on one machine.
+**Saying where the looks go:** `WorldRegionShader.API.SetRingScale(owner, scale)` and `SetRegionSource(owner, regionAt, priority)` let another mod decide where the snow look and the Ashlands' look are drawn. They are honoured only while `Allow Pole Shader Overrides` is on (off by default: Better Continents decides). On a server that switch is the server's: every player follows it, and the admin can change it while the server runs. Not offered: the proposal's object calls (`ApplyRegion`, `MaterialFor`).
 
-**APIs that are already released:** `BetterContinents.BiomeApi` (since 0.11.0: `RegisterBiome`, `CoversBiome`, `EdgeDistance`) and the upgrade core's `BiomeUpgrade.Game.Api` (since 0.11.0), both described below and in `HexiumDist/CHANGELOG.md`.
+**APIs released earlier:** `BetterContinents.BiomeApi` (since 0.11.0: `RegisterBiome`, `CoversBiome`, `EdgeDistance`) and the upgrade core's `BiomeUpgrade.Game.Api` (since 0.11.0), both described below and in `HexiumDist/CHANGELOG.md`.
+
+<a id="whats-new-in-0120"></a>
+## What's new in 0.12.0
+
+### ⚖️ One fix, one owner
+
+Expand World Size 1.47 and Expand World Data 1.86 took copies of Better Continents' pole fixes, and two mods then patched the same places of the game. On a stretched world the calm sea of the Deep North was divided twice and was gone; the snow paint and the weather depended on which mod happened to patch first; on a world Better Continents shapes, the rings' wobble went from 100 m to 1 % of the world's radius and their gaps from 400 m to 4 %, which moved the Ashlands' terrain along the rim of a big world.
+
+- **Snow paint and weather:** their ring questions are claimed before any plugin is loaded, by the preloader patch that comes with Better Continents (`Claim Pole Fixes Early`, on by default). Off, or without the patch, Better Continents claims them with patches that run first.
+- **The calm sea you feel:** the position is divided once, after every other mod's patch.
+- **The rings of a world Better Continents shapes:** every ring number is Better Continents' own; another mod's settings for them change nothing there.
+- **The pole shader swap:** one swap at a time. Another mod's copy of it is held while Better Continents' is on, and gets its turn back when it goes off.
+- **The log:** one line per fix says who is in force and why, in place of the warnings 0.11.2 printed when another mod had simply patched first.
+- **The windows:** the export, import and baking window (F7) is dragged by any empty part and remembers its place, closes with Esc or its Close button, shows its hints at the pointer, and holds the player still while it is open, as the game's own menus do. The loading plate is restyled to match.
+- **Your language:** everything Better Continents draws on your screen follows the game's language: English and nine more (German, French, Spanish, Brazilian Portuguese, Russian, Polish, Simplified Chinese, Korean, Japanese). The nine are machine translations; a word can be fixed with a file in `BepInEx/config/BetterContinents/Translations/`.
+- **Both sides need 0.12.0.** Better Continents now carries ServerSync with a version floor: a server refuses a player without Better Continents 0.12.0 or later, and a player with it is refused by a server without it.
+- **Settings the server owns.** Nine settings every player must share are synced from the server, with `Lock Configuration` (on by default) so that only the server and its admins change them, also while the server runs. The pole shader swap is one of them now.
+
+Nothing is applied twice, in any load order, with either mod, both, or neither. Checked offline against the real Expand World Size 1.47.0 and Expand World Data 1.86.0, with each patching first in turn. Not yet seen in a game: the weather and the shader swap beside the two mods. The rest is in `HexiumDist/CHANGELOG.md`.
 
 <a id="whats-new-in-0112"></a>
 ## What's new in 0.11.2
@@ -176,7 +179,8 @@ An export can also write an **editor pack**: a folder `editor/` with the ground 
 <details>
 <summary>📜 <b>Contents</b></summary>
 
-- [🔌 For mod authors: WorldRegionShader.API (proposal)](#world-region-shader-api)
+- [🔌 For mod authors: WorldApi and WorldRegionShader.API](#world-region-shader-api)
+- [What's new in 0.12.0](#whats-new-in-0120)
 - [What's new in 0.11.2](#whats-new-in-0112)
 - [What's new in 0.11.0](#whats-new-in-0110)
 - [What's new in 0.10.7](#whats-new-in-0107)

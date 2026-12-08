@@ -24,7 +24,6 @@ namespace BiomeUpgrade.Game
         private static FieldInfo _ewdRadius, _ewdTotal;
         private static Func<float> _wigFreq, _wigWidth, _wigSecLen, _wigSecWidth;
         private static string _ewdVersion = "not installed", _ewsVersion = "not installed";
-        private static bool _bound;
 
         public static bool EwdPresent => _ewd != null;
         public static bool EwsPresent => _ews != null;
@@ -73,7 +72,6 @@ namespace BiomeUpgrade.Game
                     var ra = cfg?.GetProperty("WorldRadius", BindingFlags.Public | BindingFlags.Static)?.GetGetMethod();
                     if (ra != null) _radius = (Func<float>)Delegate.CreateDelegate(typeof(Func<float>), ra);
                 }
-                _bound = true;
             }
             catch (Exception ex) { UpgradeLog.Warn("ModBridge.Bind: " + ex.Message); }
         }

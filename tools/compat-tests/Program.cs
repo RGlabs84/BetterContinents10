@@ -127,6 +127,158 @@ internal static class Program
 
     Console.WriteLine("== SetValue, run in the shimmed assembly_utils");
     SetValueTests(Path.Combine(patched, "assembly_utils.dll"));
+
+    ClaimTests(client, patched, rp);
+  }
+
+  // ---- 0.12.0: the early claim on the snow paint's and the weather's ring questions (patcher/PoleClaimPatch.cs), on the game's real assembly ----------------------------
+
+  private static int Calls(MethodDefinition method, string type, string name) =>
+    method.Body.Instructions.Count(i => i.Operand is MethodReference r && r.Name == name && r.DeclaringType.FullName == type);
+
+  private static void ClaimTests(string client, string patched, ReaderParameters rp)
+  {
+    Console.WriteLine("== the early claim: TerrainComp.PaintCleared, EnvMan.UpdateEnvironment and EnvMan.GetBiome in the game's real assembly_valheim");
+    string game = Path.Combine(client, "assembly_valheim.dll");
+    var asm = AssemblyDefinition.ReadAssembly(game, rp);
+    MethodDefinition M(AssemblyDefinition a, string type, string name) => a.MainModule.GetType(type).Methods.Single(m => m.Name == name);
+    var sites = new[] { ("TerrainComp", "PaintCleared", false), ("EnvMan", "UpdateEnvironment", true), ("EnvMan", "GetBiome", true) };
+    C(sites.All(s => Calls(M(asm, s.Item1, s.Item2), "WorldGenerator", "IsDeepnorth") == 1 && Calls(M(asm, s.Item1, s.Item2), "WorldGenerator", "IsAshlands") == (s.Item3 ? 1 : 0)),
+      "the game: one IsDeepnorth call in each of the three methods, and one IsAshlands call in each of EnvMan's two");
+    var sizes = asm.MainModule.GetTypes().SelectMany(t => t.Methods).Where(m => m.HasBody).ToDictionary(m => m.FullName, m => m.Body.Instructions.Count);
+    int types = asm.MainModule.Types.Count;
+
+    var offLines = PoleClaimPatch.Apply(asm, false);
+    C(offLines.Count == 1 && offLines[0].Contains("switch '" + PoleClaimPatch.SwitchName + "' is off") && asm.MainModule.GetType(PoleClaimPatch.HookType) == null && asm.MainModule.Types.Count == types,
+      "the switch off: it says three call sites could be claimed, and changes nothing");
+
+    var lines = PoleClaimPatch.Apply(asm, true);
+    foreach (var l in lines) Console.WriteLine("    " + l);
+    var hook = asm.MainModule.GetType(PoleClaimPatch.HookType);
+    C(hook != null && PoleClaimPatch.Claimed == 7 && lines.Count == 4 && lines.Count(l => l.Contains(": claimed")) == 3, "the switch on: BetterContinentsClaims is added, and all three call sites are claimed");
+    if (hook == null) return;
+    var fSites = hook.Fields.FirstOrDefault(f => f.Name == "Sites"); var fVersion = hook.Fields.FirstOrDefault(f => f.Name == "Version");
+    var fStretch = hook.Fields.FirstOrDefault(f => f.Name == "Stretch"); var fAsksZ = hook.Fields.FirstOrDefault(f => f.Name == "WeatherAsksZ");
+    C(fSites is { IsLiteral: true, IsPublic: true } && (int)fSites.Constant == 7 && fVersion is { IsLiteral: true } && (int)fVersion.Constant == 1
+      && fStretch is { IsStatic: true, IsPublic: true, IsLiteral: false } && fStretch.FieldType.FullName == "System.Single" && fAsksZ is { IsStatic: true, IsPublic: true } && fAsksZ.FieldType.FullName == "System.Boolean",
+      "its contract with the plugin: const int Version = 1, const int Sites = 7, static float Stretch, static bool WeatherAsksZ, all public");
+    C(hook.IsPublic && hook.IsAbstract && hook.IsSealed && hook.Methods.Count == 3 && hook.Methods.All(m => m.IsPublic && m.IsStatic && m.ReturnType.FullName == "System.Boolean")
+      && hook.Methods.Single(m => m.Name == "PaintIsDeepnorth").Parameters.Count == 2 && hook.Methods.Single(m => m.Name == "WeatherIsAshlands").Parameters.Count == 2 && hook.Methods.Single(m => m.Name == "WeatherIsDeepnorth").Parameters.Count == 3,
+      "a public static class with three hooks: PaintIsDeepnorth(x, z), WeatherIsAshlands(x, z), WeatherIsDeepnorth(x, y, z)");
+    foreach (var (type, name, weather) in sites)
+    {
+      var m = M(asm, type, name);
+      bool noGameCalls = Calls(m, "WorldGenerator", "IsDeepnorth") == 0 && Calls(m, "WorldGenerator", "IsAshlands") == 0;
+      if (!weather)
+        C(noGameCalls && Calls(m, PoleClaimPatch.HookType, "PaintIsDeepnorth") == 1 && m.Body.Instructions.Count == sizes[m.FullName],
+          $"{type}.{name}: no call of WorldGenerator.IsDeepnorth is left for a transpiler to find; it asks the hook; the method has as many instructions as before");
+      else
+      {
+        var call = m.Body.Instructions.Single(i => i.Operand is MethodReference r && r.Name == "WeatherIsDeepnorth");
+        var z = call.Previous; var again = z.Previous; var y = again.Previous; var first = y.Previous;
+        bool shape = z.OpCode == OpCodes.Ldfld && ((FieldReference)z.Operand).Name == "z" && y.OpCode == OpCodes.Ldfld && ((FieldReference)y.Operand).Name == "y"
+          && again.OpCode == first.OpCode && Equals(again.Operand, first.Operand) && ((FieldReference)z.Operand).DeclaringType.FullName == "UnityEngine.Vector3";
+        C(noGameCalls && Calls(m, PoleClaimPatch.HookType, "WeatherIsAshlands") == 1 && shape && m.Body.Instructions.Count == sizes[m.FullName] + 2,
+          $"{type}.{name}: no call of IsAshlands or IsDeepnorth is left; the hooks are asked, IsDeepnorth's with the camera's z added (the same local, its field z: two instructions more)");
+        C(m.Body.Instructions.All(i => i.OpCode.OperandType != OperandType.ShortInlineBrTarget), $"{type}.{name}: every branch is in its long form (two instructions were added between some of them)");
+      }
+    }
+    int moved = asm.MainModule.GetTypes().Where(t => t.Name != PoleClaimPatch.HookType).SelectMany(t => t.Methods).Where(m => m.HasBody)
+      .Count(m => !sizes.TryGetValue(m.FullName, out int n) || (n != m.Body.Instructions.Count && !(m.DeclaringType.Name == "EnvMan" && (m.Name == "UpdateEnvironment" || m.Name == "GetBiome"))));
+    C(moved == 0 && asm.MainModule.Types.Count == types + 1, $"nothing else in the game's assembly changed: {sizes.Count:N0} method bodies have the instruction counts they had, one type was added");
+    var second = PoleClaimPatch.Apply(asm, true);
+    C(second.Count == 1 && second[0].Contains("already") && asm.MainModule.Types.Count == types + 1, "a second run adds nothing");
+
+    string file = Path.Combine(patched, "assembly_valheim.dll");
+    asm.Write(file);
+    var back = AssemblyDefinition.ReadAssembly(file, rp);
+    C(back.MainModule.GetType(PoleClaimPatch.HookType) != null && back.MainModule.Types.Count == types + 1, $"the claimed assembly is written and read back ({new FileInfo(file).Length:N0} bytes; the game's file is {new FileInfo(game).Length:N0})");
+
+    Console.WriteLine("== the early claim, when the game's code is not what it was written for");
+    var changed = AssemblyDefinition.ReadAssembly(game, rp);
+    var paint = M(changed, "TerrainComp", "PaintCleared");
+    var isAshlands = changed.MainModule.GetType("WorldGenerator").Methods.Single(m => m.Name == "IsAshlands" && m.Parameters.Count == 2);
+    paint.Body.Instructions.Single(i => i.Operand is MethodReference r && r.Name == "IsDeepnorth").Operand = isAshlands;
+    var update = M(changed, "EnvMan", "UpdateEnvironment");
+    var deepCall = update.Body.Instructions.Single(i => i.Operand is MethodReference r && r.Name == "IsDeepnorth");
+    deepCall.Previous.Operand = new FieldReference("x", ((FieldReference)deepCall.Previous.Operand).FieldType, ((FieldReference)deepCall.Previous.Operand).DeclaringType);
+    var partial = PoleClaimPatch.Apply(changed, true);
+    foreach (var l in partial) Console.WriteLine("    " + l);
+    C(PoleClaimPatch.Claimed == 4 && partial.Count(l => l.Contains("left alone")) == 2 && Calls(update, "WorldGenerator", "IsAshlands") == 1 && Calls(paint, PoleClaimPatch.HookType, "PaintIsDeepnorth") == 0
+      && (int)changed.MainModule.GetType(PoleClaimPatch.HookType).Fields.Single(f => f.Name == "Sites").Constant == 4,
+      "a method whose calls are not the ones expected is left exactly as it is and said (here two of three); Sites says which were taken (4: GetBiome), so the plugin's transpiler takes the others");
+    var other = AssemblyDefinition.ReadAssembly(Path.Combine(client, "gui_framework.dll"), rp);
+    C(PoleClaimPatch.Apply(other, true).Count == 0, "any other assembly is ignored");
+    string server = Path.Combine(Libs, "1.0/server/assembly_valheim.dll");
+    if (File.Exists(server))
+    {
+      var serverResolver = new DefaultAssemblyResolver();
+      serverResolver.AddSearchDirectory(Path.GetDirectoryName(server)!);
+      serverResolver.AddSearchDirectory(client);
+      var srv = AssemblyDefinition.ReadAssembly(server, new ReaderParameters { AssemblyResolver = serverResolver });
+      var srvLines = PoleClaimPatch.Apply(srv, true);
+      C(PoleClaimPatch.Claimed == 7 && srvLines.Count(l => l.Contains(": claimed")) == 3, "the dedicated server's assembly (the Linux build the realms run): all three call sites are claimed too");
+    }
+    else Console.WriteLine("  NOT ASSESSED: the dedicated server's assembly is not at " + server);
+
+    Console.WriteLine("== the claim's switch, read from the text of BetterContinents.cfg");
+    C(PoleClaimPatch.SwitchOn(null) && PoleClaimPatch.SwitchOn("Mod Compatibility For Valheim 1.0.30 = false\n") && !PoleClaimPatch.SwitchOn("[07 BetterContinents.Misc]\nClaim Pole Fixes Early = false\n") && PoleClaimPatch.SwitchOn("Claim Pole Fixes Early = true\n")
+      && !CompatShims.SwitchOn("Mod Compatibility For Valheim 1.0.30 = false\nClaim Pole Fixes Early = true\n"),
+      "'Claim Pole Fixes Early = false' turns the claim off and nothing else; the two switches do not read each other's line");
+
+    Console.WriteLine("== the hooks, run in the claimed assembly_valheim");
+    HookTests(file);
+  }
+
+  private static void HookTests(string path)
+  {
+    Assembly asm;
+    try { asm = Assembly.LoadFrom(path); }
+    catch (Exception e) { Console.WriteLine("  NOT ASSESSED: the claimed assembly_valheim cannot be loaded here (" + e.GetType().Name + ": " + e.Message + ")"); return; }
+    try
+    {
+      var hook = asm.GetType(PoleClaimPatch.HookType)!;
+      var generator = asm.GetType("WorldGenerator")!;
+      var stretch = hook.GetField("Stretch")!; var asksZ = hook.GetField("WeatherAsksZ")!;
+      bool Paint(float x, float z) => (bool)hook.GetMethod("PaintIsDeepnorth")!.Invoke(null, [x, z])!;
+      bool Ash(float x, float z) => (bool)hook.GetMethod("WeatherIsAshlands")!.Invoke(null, [x, z])!;
+      bool Deep(float x, float y, float z) => (bool)hook.GetMethod("WeatherIsDeepnorth")!.Invoke(null, [x, y, z])!;
+      bool GameDeep(float x, float z) => (bool)generator.GetMethod("IsDeepnorth")!.Invoke(null, [x, z])!;
+      bool GameAsh(float x, float z) => (bool)generator.GetMethod("IsAshlands")!.Invoke(null, [x, z])!;
+      C((float)stretch.GetValue(null)! == 0f && !(bool)asksZ.GetValue(null)! && (int)hook.GetField("Sites")!.GetRawConstantValue()! == 7, "at rest: Stretch 0, WeatherAsksZ false; Sites reads 7");
+      int differ = 0, points = 0;
+      void Sweep(float s)
+      {
+        for (float x = -21000f; x <= 21000f; x += 1700f)
+          for (float z = -21000f; z <= 21000f; z += 1300f)
+          {
+            points++;
+            float d = s > 0f && s != 1f && !float.IsNaN(s) ? s : 1f;
+            if (Paint(x, z) != GameDeep(x / d, z / d) || Ash(x, z) != GameAsh(x / d, z / d) || Deep(x, 37f, z) != (d != 1f ? GameDeep(x / d, z / d) : GameDeep(x, (bool)asksZ.GetValue(null)! ? z : 37f))) differ++;
+          }
+      }
+      foreach (float s in new[] { 0f, 1f, float.NaN, -3f })
+      {
+        stretch.SetValue(null, s);
+        Sweep(s);
+      }
+      C(differ == 0, $"at rest, at stretch 1, and for a stretch that is not a number or is negative: every hook answers exactly as the game's own call ({points - differ:N0} of {points:N0} answers)");
+      differ = points = 0;
+      stretch.SetValue(null, 2f);
+      Sweep(2f);
+      C(differ == 0 && !Paint(0f, 15900f) && Paint(0f, 16100f) && !Ash(0f, -15900f) && Ash(0f, -16100f) && GameDeep(0f, 8100f),
+        $"stretch 2: the questions are asked at the position divided by 2 ({points - differ:N0} of {points:N0}); the Deep North begins at z = +16,000 m, the Ashlands at -16,000 m");
+      stretch.SetValue(null, 0f);
+      bool heightAsked = Deep(0f, 30f, 12500f) == GameDeep(0f, 30f) && !Deep(0f, 30f, 12500f);
+      asksZ.SetValue(null, true);
+      bool zAsked = Deep(0f, 30f, 12500f) == GameDeep(0f, 12500f) && Deep(0f, 30f, 12500f);
+      asksZ.SetValue(null, false);
+      C(heightAsked && zAsked, "the weather's Deep North: at (x, camera height) as the game asks it, and at (x, z) when WeatherAsksZ is set");
+    }
+    catch (Exception e)
+    {
+      C(false, "the hooks could not be run: " + (e.InnerException ?? e).GetType().Name + ": " + (e.InnerException ?? e).Message);
+    }
   }
 
   // The 1.0.21 semantics, as a model: add or update; false only when the key was there with an equal value (object.Equals); the keys stay sorted.

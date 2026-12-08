@@ -23,7 +23,6 @@ namespace UpgradeTests;
 
 internal static partial class Program
 {
-  const string EwsDll = Libs + "/1.0/thirdparty/expand-world-size-2026-10-26/ExpandWorldSize-1.45.0/ExpandWorldSize.dll";
 
   // ----------------------------------------------------------------------------------------------------------------
   // The fold: nothing of the core is a Harmony attribute, every class is patched by hand, once
@@ -322,72 +321,27 @@ internal static partial class Program
     EnvManChecks(work);
   }
 
+  // 0.12.0: EnvMan's two ring questions are claimed FIRST, on the game's own instructions (Tests.Conflict.cs runs them with the real Expand World Size 1.47 in both orders). Up
+  // to 0.11.2 this section ran a copy of Expand World Size 1.45's transpiler and then Better Continents' pass, which counted and undid its divisions.
   [MethodImpl(MethodImplOptions.NoInlining)]
   static void EnvManChecks(string work)
   {
-    // Expand World Size 1.45's transpiler (Stretch.cs:42-61 in its source, libs-Tools/1.0/thirdparty/expand-world-size-2026-10-26) is built against the CodeMatcher names of an older
-    // Harmony (MatchForward, MatchBack) that the Lib.Harmony these tests run on no longer has, so its method cannot be called here. It is run as a line for line copy with the
-    // new names (MatchStartForward, MatchStartBackwards), and the DLL's own IL is checked to have the same shape: two forward matches, four backward ones, eight insertions.
-    if (!File.Exists(EwsDll))
-    {
-      C(false, "NOT ASSESSED -> FAIL: Expand World Size 1.45's DLL is not at " + EwsDll);
-      return;
-    }
-    using (var module = Mono.Cecil.ModuleDefinition.ReadModule(EwsDll))
-    {
-      var shipped = module.GetType("ExpandWorldSize.Stretch").Methods.First(m => m.Name == "StretchIsAshlandsDeepNorthTranspiler");
-      int Count(string name) => shipped.Body.Instructions.Count(i => i.Operand is Mono.Cecil.MethodReference r && r.Name == name);
-      C(Count("MatchForward") == 2 && Count("MatchBack") == 4 && Count("InsertAndAdvance") == 8 && Count("Advance") == 4,
-        $"the shipped Stretch.StretchIsAshlandsDeepNorthTranspiler: {Count("MatchForward")} forward matches, {Count("MatchBack")} backward ones, {Count("InsertAndAdvance")} insertions, {Count("Advance")} advances (the copy below has 2, 4, 8, 4)");
-    }
     var isAshlands = AccessTools.Method(typeof(WorldGenerator), nameof(WorldGenerator.IsAshlands), [typeof(float), typeof(float)]);
     var isDeep = AccessTools.Method(typeof(WorldGenerator), nameof(WorldGenerator.IsDeepnorth), [typeof(float), typeof(float)]);
-    var envAshlands = AccessTools.Method(typeof(PoleFixes), nameof(PoleFixes.EnvAshlands));
-    var fieldX = AccessTools.Field(typeof(Vector3), "x");
-    var fieldZ = AccessTools.Field(typeof(Vector3), "z");
-    IEnumerable<CodeInstruction> EwsTranspile(IEnumerable<CodeInstruction> instructions) => new CodeMatcher(instructions)
-      .MatchStartForward(new CodeMatch(OpCodes.Call, isAshlands))
-      .MatchStartBackwards(new CodeMatch(OpCodes.Ldfld, fieldZ))
-      .Advance(1).InsertAndAdvance(new CodeInstruction(OpCodes.Ldc_R4, 2f)).InsertAndAdvance(new CodeInstruction(OpCodes.Div))
-      .MatchStartBackwards(new CodeMatch(OpCodes.Ldfld, fieldX))
-      .Advance(1).InsertAndAdvance(new CodeInstruction(OpCodes.Ldc_R4, 2f)).InsertAndAdvance(new CodeInstruction(OpCodes.Div))
-      .MatchStartForward(new CodeMatch(OpCodes.Call, isDeep))
-      .MatchStartBackwards(new CodeMatch(OpCodes.Ldfld, fieldZ))
-      .Advance(1).InsertAndAdvance(new CodeInstruction(OpCodes.Ldc_R4, 2f)).InsertAndAdvance(new CodeInstruction(OpCodes.Div))
-      .MatchStartBackwards(new CodeMatch(OpCodes.Ldfld, fieldX))
-      .Advance(1).InsertAndAdvance(new CodeInstruction(OpCodes.Ldc_R4, 2f)).InsertAndAdvance(new CodeInstruction(OpCodes.Div))
-      .InstructionEnumeration();
+    var ashHelper = AccessTools.Method(typeof(PoleFixes), nameof(PoleFixes.WeatherIsAshlands));
+    var deepHelper = AccessTools.Method(typeof(BC.DeepNorthWeather), nameof(BC.DeepNorthWeather.IsDeepnorth));
     foreach (var name in new[] { "UpdateEnvironment", "GetBiome" })
     {
-      Section("EnvMan." + name + ": Expand World Size's transpiler (1.45, Stretch world 2) and then ours");
+      Section("EnvMan." + name + ": the weather's two ring questions on the game's own instructions");
       var method = AccessTools.Method(typeof(EnvMan), name);
       var stock = PatchProcessor.GetOriginalInstructions(method).ToList();
-      var after = EwsTranspile(stock.Select(i => new CodeInstruction(i))).ToList();
-      // How many divisions sit in the arguments of a call: back from it to the load of x that starts them (IsAshlands: x then z; IsDeepnorth: x then the camera's y).
-      int Divisions(List<CodeInstruction> code, MethodInfo call, string second)
-      {
-        int at = code.FindIndex(i => i.Calls(call)), count = 0;
-        bool seen = false;
-        for (int j = at - 1; j >= 0; j--)
-        {
-          if (code[j].opcode == OpCodes.Div) count++;
-          else if (code[j].LoadsField(AccessTools.Field(typeof(Vector3), second))) seen = true;
-          else if (seen && code[j].LoadsField(AccessTools.Field(typeof(Vector3), "x"))) break;
-        }
-        return count;
-      }
-      int expected = Divisions(after, isAshlands, "z");
-      C(expected == 4 && Divisions(stock, isAshlands, "z") == 0, $"Expand World Size's IsAshlands arguments carry {expected} divisions after its transpiler (2 for each of x and z: divided twice), the game's own IL has {Divisions(stock, isAshlands, "z")}");
-      C(Divisions(after, isDeep, "y") == 0, $"...and IsDeepnorth's arguments (x, the camera's HEIGHT) carry {Divisions(after, isDeep, "y")}: the stock quirk stays, and it is not divided");
-      var ours = PoleFixes.RewriteEnvAshlands(after, "EnvMan." + name, out int n);
-      C(n == 1 && ours.Count(i => i.Calls(envAshlands)) == 1 && !ours.Any(i => i.Calls(isAshlands)), "our pass rewrites that one call to PoleFixes.EnvAshlands(x, z, 2)");
-      int callAt = ours.FindIndex(i => i.Calls(envAshlands));
-      C(callAt > 0 && ours[callAt - 1].opcode == OpCodes.Ldc_I4 && Convert.ToInt32(ours[callAt - 1].operand) == 2, "...with k = 2 pushed in front of the call");
-      var untouched = PoleFixes.RewriteEnvAshlands(stock, "EnvMan." + name, out int none);
-      C(none == 0 && untouched.Count == stock.Count && untouched.Any(i => i.Calls(isAshlands)), "without Expand World Size's transpiler (nothing divided) our pass changes nothing");
-      var weather = BC.DeepNorthWeather.Rewrite(ours, "EnvMan." + name, out int w);
-      C(w == 1 && weather.Any(i => i.Calls(AccessTools.Method(typeof(BC.DeepNorthWeather), nameof(BC.DeepNorthWeather.IsDeepnorth)))) && !weather.Any(i => i.Calls(isDeep)),
-        "Better Continents' Deep North weather pass then finds the IsDeepnorth(x, camera height) call and rewrites it to ask at z");
+      var ours = PoleFixes.RewriteWeather(stock.Select(i => new CodeInstruction(i)), out int a, out int d);
+      C(a == 1 && d == 1, $"one IsAshlands and one IsDeepnorth(position.x, position.y) call are taken ({a} and {d})");
+      C(ours.Count(i => i.Calls(ashHelper)) == 1 && ours.Count(i => i.Calls(deepHelper)) == 1 && !ours.Any(i => i.Calls(isAshlands) || i.Calls(isDeep)),
+        "they ask PoleFixes.WeatherIsAshlands(x, z) and DeepNorthWeather.IsDeepnorth(x, y, z); no call of the game's two functions is left for another mod to rewrite");
+      C(ours.Count == stock.Count + 2 && ours.Count(i => i.opcode == OpCodes.Div) == stock.Count(i => i.opcode == OpCodes.Div), "two instructions are added (the camera's z), and no division: the helpers divide");
+      var again = PoleFixes.RewriteWeather(ours.Select(i => new CodeInstruction(i)), out int a2, out int d2);
+      C(a2 == 0 && d2 == 0 && again.Count == ours.Count, "a second pass finds nothing to take and changes nothing");
     }
 
     Section("EnvMan: the helpers' arithmetic");
@@ -397,11 +351,10 @@ internal static partial class Program
       for (float z = -21000f; z <= 21000f; z += 199f)
       {
         count++;
-        // EWS's transpiled call hands the game x / 4, z / 4 (twice by 2); the fix gives IsAshlands(x / 2, z / 2), the biome's ring.
-        if (PoleFixes.EnvAshlands(x / 4f, z / 4f, 2) != WorldGenerator.IsAshlands(x / 2f, z / 2f)) differ++;
+        if (PoleFixes.WeatherIsAshlands(x, z) != WorldGenerator.IsAshlands(x / 2f, z / 2f)) differ++;
       }
-    C(differ == 0, $"EnvAshlands(real / 4, 2 divisions) equals IsAshlands(real / 2) at {count - differ:N0} of {count:N0} points");
-    C(PoleFixes.EnvAshlands(0f, -15900f / 4f, 2) == false && PoleFixes.EnvAshlands(0f, -16100f / 4f, 2) && !WorldGenerator.IsAshlands(0f, -16100f / 4f), "Ashlands weather begins at z = -16,000 m real after the fix (never, before: the game was asked z / 4 = -4,000)");
+    C(differ == 0, $"WeatherIsAshlands(real) equals IsAshlands(real / 2) at {count - differ:N0} of {count:N0} points");
+    C(PoleFixes.WeatherIsAshlands(0f, -15900f) == false && PoleFixes.WeatherIsAshlands(0f, -16100f) && WorldGenerator.IsAshlands(0f, -8100f), "Ashlands weather begins at z = -16,000 m real (the game's own call began it at -8,000)");
     C(BC.DeepNorthWeather.IsDeepnorth(11500f, 0f, 0f) == false && WorldGenerator.IsDeepnorth(11500f, 0f), "the stock (x, camera height) call is Deep North at x = 11,500 m on the ground; with the fixes on it asks z: not Deep North there");
     int bad = 0;
     for (float x = -21000f; x <= 21000f; x += 421f)
@@ -409,7 +362,17 @@ internal static partial class Program
         if (BC.DeepNorthWeather.IsDeepnorth(x, 12f, z) != SeaPatches.GameDeep(x / 2f, z / 2f)) bad++;
     C(bad == 0, "with the fixes on, EnvMan's Deep North flag is the biome's ring at every sampled point (0 differ)");
     PoleFixes.Set(false, 1f);
-    C(BC.DeepNorthWeather.IsDeepnorth(11500f, 0f, 0f) == WorldGenerator.IsDeepnorth(11500f, 0f) && PoleFixes.EnvAshlands(1f, 2f, 2) == WorldGenerator.IsAshlands(1f, 2f), "fixes off: both helpers answer as the game's functions do on the arguments they are given");
+    C(BC.DeepNorthWeather.IsDeepnorth(11500f, 0f, 0f) == WorldGenerator.IsDeepnorth(11500f, 0f) && PoleFixes.WeatherIsAshlands(1f, 2f) == WorldGenerator.IsAshlands(1f, 2f), "fixes off: both helpers answer as the game's functions do on the arguments they are given");
+    C(PoleFixes.CallStretchFor(true, true, 2f) == 2f && PoleFixes.CallStretchFor(false, true, 2f) == 1f && PoleFixes.CallStretchFor(true, false, 2f) == 1f && PoleFixes.CallStretchFor(true, true, 1f) == 1f && PoleFixes.CallStretchFor(true, true, float.NaN) == 1f,
+      "the call sites divide by Expand World Size's stretch in a world with the switch on, and by nothing with the switch off, in the menu, at stretch 1, or for a stretch that is not a number");
+    C(PoleFixes.EwsAsksZ(true, true, true, 20000f, 1f) && !PoleFixes.EwsAsksZ(true, true, true, 10000f, 1f) && !PoleFixes.EwsAsksZ(true, true, false, 20000f, 1f) && !PoleFixes.EwsAsksZ(false, true, true, 20000f, 1f) && !PoleFixes.EwsAsksZ(true, true, true, 20000f, 2f),
+      "the weather asks the Deep North at z on a world Expand World Size sizes to anything but the game's 10000 m (what its own transpiler does from 1.47), not at 10000 m, not without it, not with the switch off");
+
+    C(PoleFixes.CallStretchFor(false, true, 2f, true) == 2f && PoleFixes.CallStretchFor(false, true, 2f, false) == 1f && PoleFixes.CallStretchFor(false, false, 2f, true) == 1f
+      && PoleFixes.EwsAsksZ(false, true, true, 20000f, 1f, true) && !PoleFixes.EwsAsksZ(false, true, true, 20000f, 1f, false),
+      "switch off: the call sites act as Expand World Size alone would. Beside one that carries its own fix (1.47 and later) they still divide and still ask at z; beside an older one, and in the menu, they ask as the game does");
+
+    Conflicts(work);
   }
 
   // The x load that starts an argument window: the instruction before it is not a division.

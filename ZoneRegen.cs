@@ -1,4 +1,4 @@
-// Added by Wubarrk on 2026-10-04 for the unifying refactor (0.10.0), and modified on 2026-10-06 for 16k worlds (0.10.3), and on 2026-10-07 for baked placements (0.10.4), and on 2026-10-26 for Upgrade World compatibility (0.10.7), and on 2026-11-24 for the biome-change warning (0.11.0).
+// Added by Wubarrk on 2026-10-04 for the unifying refactor (0.10.0), and modified on 2026-10-06 for 16k worlds (0.10.3), and on 2026-10-07 for baked placements (0.10.4), and on 2026-10-26 for Upgrade World compatibility (0.10.7), and on 2026-11-24 for the biome-change warning (0.11.0), and on 2026-12-07 for the studio's 9L localization (0.12.0).
 // SPDX-License-Identifier: MIT
 
 using System;
@@ -292,10 +292,10 @@ internal static class ZoneRegen
 
   /// <summary>What the screen says while the work goes on: that it is preparing until the plan is made, then how far it is.</summary>
   internal static string ProgressText(ZoneReset.Progress progress) => progress.Total == 0
-    ? "Better Continents: preparing to regenerate the zones ..."
-    : $"Better Continents: regenerating the zones, {progress.Percent}% ...";
+    ? BcText.L("bc_plate_zones_prepare")
+    : BcText.L("bc_plate_zones_regen", progress.Percent);
 
-  internal static string DryProgressText = "Better Continents: counting the zones to regenerate ...";
+  internal static string DryProgressText => BcText.L("bc_plate_zones_count");
 
   // The coroutine Unity runs. Unity does not run an abandoned coroutine's finally, so a run that is stopped is cleaned up by Stop.
   private static IEnumerator Run(Job mine)

@@ -44,6 +44,13 @@ internal static class PoleCommands
       output(ShaderRings(PoleFixes.ShaderScale, PoleFixes.Active, PoleFixes.ShaderScaleIsLayout, PoleShaderSwap.Enabled is { Value: true }, PoleShaderSwap.State));
       if (PoleFixes.ShaderRegions)
         output(ShaderRegions(PoleShaderSwap.Enabled is { Value: true }, PoleShaderSwap.State));
+      // 0.12.0: who is in force for each fix, as the log says it (and as WorldApi.Describe tells other mods).
+      foreach (var fix in PoleOwners.Fixes)
+      {
+        string line = PoleOwners.Describe(fix);
+        if (line.Length > 0)
+          output($"{Tag} in force, {fix} ({PoleOwners.Owner(fix)}): {line}");
+      }
       return;
     }
     if (words.Length == 3 && words[0].Equals("at", StringComparison.OrdinalIgnoreCase)
@@ -105,11 +112,13 @@ internal static class PoleCommands
     // What the biomes use, which the fixes do not change: the game's rings at real / stretch.
     yield return $"{Tag} ground (GetBiome): Ashlands {B(WorldGenerator.IsAshlands(x / s, z / s))}, Deep North {B(WorldGenerator.IsDeepnorth(x / s, z / s))}, heat {F(WorldGenerator.GetAshlandsOceanGradient(x / s, z / s))} (the game's rings at real / stretch; not changed by the fixes)";
     yield return $"{Tag} snow paint (TerrainComp): before Deep North {B(WorldGenerator.IsDeepnorth(x, z))} -> after {B(PoleFixes.IsDeepnorthReal(x, z, s))}";
-    yield return $"{Tag} calm sea felt (WaterVolume, Fish: DeepNorthWaveFade): before {F(StockFade(x, z))} -> after {F(WorldGenerator.DeepNorthWaveFade(x / s, z / s))}";
+    // 0.12.0: "after" is the game's formula at the divided position (what is wanted), and beside it what the function, with every mod's patches on it, answers at this real
+    // position now. Up to 0.11.2 "after" asked the live function at the divided position, which the fixes' own prefix (and Expand World Size 1.47's) then divided again.
+    yield return $"{Tag} calm sea felt (WaterVolume, Fish: DeepNorthWaveFade): before {F(StockFade(x, z))} -> after {F(StockFade(x / s, z / s))}; the function as it is patched now answers {F(WorldGenerator.DeepNorthWaveFade(x, z))} here";
     yield return $"{Tag} calm sea drawn (the water shader): before the game's circle {B(SeaPatches.GameDeep(x, z))} -> after the sea field's Deep North {B(PoleFixes.IsDeepnorthReal(x, z, s))}";
     yield return $"{Tag} red sea drawn (the water shader): before the game's ring {B(SeaPatches.GameHot(x, z))} -> after the sea field's hot sea {B(WorldGenerator.GetAshlandsOceanGradient(x / s, z / s) > 0f)}";
-    // EnvMan: Expand World Size's transpiler divides IsAshlands' arguments twice (checked in tools/upgrade-tests against its 1.45 code) and leaves IsDeepnorth's alone; the call asks the camera's HEIGHT (0 on the ground).
-    yield return $"{Tag} weather, Ashlands (EnvMan): before {B(WorldGenerator.IsAshlands(x / (s * s), z / (s * s)))} (Expand World Size divides twice) -> after {B(WorldGenerator.IsAshlands(x / s, z / s))}";
+    // EnvMan: the game asks IsAshlands at real metres, and IsDeepnorth at the camera's HEIGHT (0 on the ground). (Up to 0.11.2 the "before" was Expand World Size 1.45's doubled division.)
+    yield return $"{Tag} weather, Ashlands (EnvMan): before {B(WorldGenerator.IsAshlands(x, z))} (the game's own call, at real metres) -> after {B(WorldGenerator.IsAshlands(x / s, z / s))}";
     yield return $"{Tag} weather, Deep North (EnvMan): before {B(WorldGenerator.IsDeepnorth(x, 0f))} (the game asks at the camera's height, 0 on the ground) -> after {B(PoleFixes.IsDeepnorthReal(x, z, s))}";
   }
 

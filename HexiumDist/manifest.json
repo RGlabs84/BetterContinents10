@@ -1,6 +1,6 @@
 {
     "name": "BetterContinents",
-    "version_number": "0.11.2",
+    "version_number": "0.12.0",
     "website_url": "https://ravenirongames.com/",
     "description": "Shape Valheim worlds from image maps: height, biomes, locations, forests. For Valheim 1.0.30: adds a modded biome to an existing world without changing explored ground, and fixes the poles on stretched worlds.",
     "dependencies": [

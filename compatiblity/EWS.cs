@@ -24,6 +24,9 @@ public static class EWS
   private static Func<int>? configuredWidth;
   // The offline suites stand in for the installed mod with a width.
   internal static int? GridWidthOverride;
+  // 0.12.0: whether this Expand World Size carries its own copy of the pole fixes for the snow paint and the weather (from 1.47: Stretch.TranspilerPaintCleared). Better
+  // Continents holds those call sites for good, so with 'Fix Poles On Stretched Worlds' off they ask what this Expand World Size would ask by itself (PoleFixes.CallStretchFor).
+  internal static bool HasOwnPoleFixes;
 
   public static void Run()
   {
@@ -31,6 +34,15 @@ public static class EWS
     if (!Installed)
       return;
     BetterContinents.Log("\"Expand World Size\" detected: it sizes and lays out the world.");
+    try
+    {
+      var stretch = Chainloader.PluginInfos[GUID].Instance.GetType().Assembly.GetType("ExpandWorldSize.Stretch");
+      HasOwnPoleFixes = stretch != null && stretch.GetMethod("TranspilerPaintCleared", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static) != null;
+    }
+    catch (Exception)
+    {
+      HasOwnPoleFixes = false;
+    }
     try
     {
       BindGrid(Chainloader.PluginInfos[GUID].Instance.GetType().Assembly);

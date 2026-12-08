@@ -1,4 +1,4 @@
-﻿// Modified by Wubarrk on 2026-09-22 for Valheim 1.0.15 support (0.8.0) and alt-biome planting (0.8.1), and on 2026-09-24 for world export and import (0.9.0), and on 2026-10-06 for 16k worlds (0.10.3), and on 2026-10-07 for baked placements (0.10.4), and on 2026-10-13 for lakes and clearing (0.10.5).
+﻿// Modified by Wubarrk on 2026-09-22 for Valheim 1.0.15 support (0.8.0) and alt-biome planting (0.8.1), and on 2026-09-24 for world export and import (0.9.0), and on 2026-10-06 for 16k worlds (0.10.3), and on 2026-10-07 for baked placements (0.10.4), and on 2026-10-13 for lakes and clearing (0.10.5), and on 2026-12-07 for the studio's 9L localization (0.12.0).
 
 using System;
 using System.Collections;
@@ -422,7 +422,7 @@ public partial class BetterContinents
                     SettingsReceiveBufferBytesReceived = 0;
                     Log($"Receiving settings from server ({SettingsReceiveBuffer.Length} bytes)");
 
-                    UI.Add("ConfigDownload", () => UI.ProgressBar(Percent(SettingsReceiveBufferBytesReceived, SettingsReceiveBuffer.Length), $"Better Continents: downloading world settings from server ..."));
+                    UI.Add("ConfigDownload", () => UI.ProgressBar(Percent(SettingsReceiveBufferBytesReceived, SettingsReceiveBuffer.Length), BcText.L("bc_plate_download_settings")));
                 });
 
                 peer.m_rpc.Register("BetterContinentsConfigPacket", (ZRpc rpc, int offset, int packetHash, ZPackage packet) =>
@@ -538,7 +538,7 @@ public partial class BetterContinents
 
             try
             {
-                UI.Add("LoadingFromCache", () => UI.DisplayMessage($"Better Continents: initializing from cached config"));
+                UI.Add("LoadingFromCache", () => UI.DisplayMessage(BcText.L("bc_plate_init_cache")));
                 yield return new WaitUntil(() => loadTask.IsCompleted);
             }
             finally
@@ -601,7 +601,7 @@ public partial class BetterContinents
 
                 try
                 {
-                    UI.Add("ReceivedSettings", () => UI.DisplayMessage($"Better Continents: initializing from server config"));
+                    UI.Add("ReceivedSettings", () => UI.DisplayMessage(BcText.L("bc_plate_init_server")));
                     yield return new WaitUntil(() => loadingTask.IsCompleted);
                 }
                 finally

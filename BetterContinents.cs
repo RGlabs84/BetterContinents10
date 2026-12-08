@@ -1,4 +1,4 @@
-// Modified by Wubarrk on 2026-09-22 for Valheim 1.0.15 support (0.8.0) and alt-biome planting (0.8.1), and on 2026-09-24 for world export and import (0.9.0), and on 2026-09-25 for version-agnostic wording (0.9.1), and on 2026-09-27 for map mod compatibility (0.9.2), and on 2026-09-29 for Expand World Data biomes (0.9.3), and on 2026-10-04 for the unifying refactor (0.10.0), and on 2026-10-06 for 16k worlds (0.10.3), and on 2026-10-07 for baked placements (0.10.4), and on 2026-10-13 for BC's own water (0.10.5), and on 2026-10-13 for the forced genloc (0.10.5), and on 2026-10-13 for lakes and clearing (0.10.5), and on 2026-10-26 for Upgrade World compatibility (0.10.7), and on 2026-11-01 for the Valheim 1.0 minimap cache world version (0.10.8, published), and on 2026-11-24 for the BiomeUpgrade host and the ring fixes (0.11.0).
+// Modified by Wubarrk on 2026-09-22 for Valheim 1.0.15 support (0.8.0) and alt-biome planting (0.8.1), and on 2026-09-24 for world export and import (0.9.0), and on 2026-09-25 for version-agnostic wording (0.9.1), and on 2026-09-27 for map mod compatibility (0.9.2), and on 2026-09-29 for Expand World Data biomes (0.9.3), and on 2026-10-04 for the unifying refactor (0.10.0), and on 2026-10-06 for 16k worlds (0.10.3), and on 2026-10-07 for baked placements (0.10.4), and on 2026-10-13 for BC's own water (0.10.5), and on 2026-10-13 for the forced genloc (0.10.5), and on 2026-10-13 for lakes and clearing (0.10.5), and on 2026-10-26 for Upgrade World compatibility (0.10.7), and on 2026-11-01 for the Valheim 1.0 minimap cache world version (0.10.8, published), and on 2026-11-24 for the BiomeUpgrade host and the ring fixes (0.11.0), and on 2026-12-07 for the studio's 9L localization (0.12.0).
 
 using System;
 using System.Collections;
@@ -123,6 +123,7 @@ public partial class BetterContinents : BaseUnityPlugin
     public static ConfigEntry<bool> ConfigExportAllowed;
     public static ConfigEntry<KeyCode> ConfigExportHudKey;
     public static ConfigEntry<KeyCode> ConfigExportWindowKey;
+    public static ConfigEntry<float> ConfigExportWindowX, ConfigExportWindowY, ConfigSettingsWindowX, ConfigSettingsWindowY;
     public static ConfigEntry<int> ConfigExportSize;
     public static ConfigEntry<int> ConfigExportLargestSize;
     public static ConfigEntry<float> ConfigExportHeightmapAmount;
@@ -293,6 +294,24 @@ public partial class BetterContinents : BaseUnityPlugin
         Console.SetConsoleEnabled(true);
 
         DeclareConfig(Config);
+        // 0.12.0: the studio's ServerSync: the version floor, the lock, and the settings the server owns (BcSync). Before the patches below, which apply ServerSync's with the rest.
+        try
+        {
+            BcSync.Init();
+        }
+        catch (Exception e)
+        {
+            LogError($"Server sync could not start, so no setting is synced and no version is checked: {e}");
+        }
+        // 0.12.0, 9L: Better Continents' words in the game's language (BcLocalization.cs). Harmless on a dedicated server.
+        try
+        {
+            BcLocalization.Init();
+        }
+        catch (Exception e)
+        {
+            LogWarning($"Localization could not start, so every text shows in English: {e.Message}");
+        }
         SettingsSchema.Migrate();
         LiveConfig.Init(Config);
         // A preset chosen outside the New World screen (bc_import, a config edit) shows there at once.
@@ -371,6 +390,15 @@ public partial class BetterContinents : BaseUnityPlugin
         {
             LogError($"Jotunn compatibility failed: {e}");
         }
+        // 0.12.0: every plugin is loaded now. The other mods' copy of the pole shader swap is found and stood at the door of (held only while Better Continents' own swap is on).
+        try
+        {
+            ForeignPoleSwaps.Bind(HarmonyInstance);
+        }
+        catch (Exception e)
+        {
+            LogError($"Pole shader swap: looking for another mod's swap failed: {e}");
+        }
         try
         {
             TarnCompat.Run();
@@ -404,6 +432,8 @@ public partial class BetterContinents : BaseUnityPlugin
         FlushWorkerLog();
         // Reloads BetterContinents.cfg on the main thread once a change on disk has settled.
         LiveConfig.Update();
+        // Esc closes the export window (Menus schema v2.1, rule 6).
+        BcWindows.CloseOnEsc();
         // BC's own sea: the field that DynamicPatch asked for starts to build, and the game's water surfaces take Better Continents' shader or give it
         // back (SeaDraw); the far sea's colours of the game's own water, where it is now (AshlandsWater).
         SeaDraw.Tick();
@@ -416,6 +446,8 @@ public partial class BetterContinents : BaseUnityPlugin
         // Expand World Size's stretch can arrive after a client's DynamicPatch: the pole fixes follow it.
         PoleFixes.Tick();
         PoleShaderSwap.Tick();
+        // 0.12.0: who is in force for each pole fix, said once per change; the world's size told again to Expand World Data when another mod changed it.
+        PoleOwners.Tick();
     }
 
     // One line at startup that says whether the 0.8.1 world-generation fixes are bound, so a server log shows it
@@ -439,7 +471,7 @@ public partial class BetterContinents : BaseUnityPlugin
             var placement = Count(AccessTools.Method(typeof(AltBiomeWorldData), nameof(AltBiomeWorldData.GenerateAltBiomes)));
             var cache = Count(AccessTools.Method(typeof(AltBiomeWorldData), nameof(AltBiomeWorldData.TryLoadCache)))
                         + Count(AccessTools.Method(typeof(AltBiomeWorldData), nameof(AltBiomeWorldData.SaveCache)));
-            Log($"Alt biomes: patches bound - grid clamp for resized grids (GetBiomeSector) {grid}, Deep North weather (EnvMan) {weather} with {DeepNorthWeather.RewrittenCalls} IsDeepnorth call(s) rewritten, placement (GenerateAltBiomes) {placement}, biome cache fingerprint {cache}.");
+            Log($"Alt biomes: patches bound - grid clamp for resized grids (GetBiomeSector) {grid}, the weather's ring questions (EnvMan) {weather} with {(PoleClaims.Has(PoleClaims.UpdateEnvironment | PoleClaims.GetBiome) ? "both call sites held by the early patcher" : DeepNorthWeather.RewrittenCalls + " IsDeepnorth call(s) taken by the transpilers")}, placement (GenerateAltBiomes) {placement}, biome cache fingerprint {cache}.");
         }
         catch (Exception e)
         {

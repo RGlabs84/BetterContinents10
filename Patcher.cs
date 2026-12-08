@@ -60,6 +60,8 @@ public partial class BetterContinents
     DeepNorthWeather.UseZ = deepNorthUsesZ;
     // Alt-biome grid, placement and planting state follows the settings (see AltBiomeControl.Configure).
     AltBiomeControl.Configure();
+    // 0.12.0: who is in force for each pole fix, said once per change (PoleOwners), and told to other mods (WorldApi).
+    PoleOwners.Refresh();
   }
 
   // AccessTools lookups return null instead of throwing when a member can't be found; Harmony then
@@ -378,15 +380,19 @@ public partial class BetterContinents
         typeof(SpawnSystemPatch), nameof(SpawnSystemPatch.UpdateSpawnListEnable), HookKind.Prefix),
       new Hook(() => AccessTools.Method(typeof(SpawnSystem), nameof(SpawnSystem.UpdateSpawnList)), "SpawnSystem.UpdateSpawnList",
         typeof(SpawnSystemPatch), nameof(SpawnSystemPatch.UpdateSpawnListDisable), HookKind.Postfix)),
-    // 0.11.0, the pole fixes on a plain Expand World Size world (PoleFixes): the snow paint and the calm sea ask the stretched ring, not the game's at real metres.
-    new("TerrainComp.PaintCleared, stretched ring",
-      PoleFixes.Wanted,
-      new Hook(PoleFixes.TerrainCompTarget, "TerrainComp.PaintCleared", typeof(PoleFixes), nameof(PoleFixes.TerrainCompTranspiler), HookKind.Transpiler))
-    { ViaProcessor = true, FailureMessage = "Could not patch TerrainComp.PaintCleared, so the snow paint keeps the game's Deep North circle: " },
-    new("WorldGenerator.DeepNorthWaveFade, stretched ring",
+    // 0.11.0, the pole fixes on a plain Expand World Size world (PoleFixes): the calm sea asks the stretched ring, not the game's at real metres. 0.12.0: two prefixes, so that
+    // the division is Better Continents' alone whatever another mod's prefix does to the arguments in between (Expand World Size 1.47 divides them too): the first records them
+    // before every other prefix, the second writes them back, divided once, after every other prefix. (The snow paint's and the weather's call sites are claimed for good, not
+    // toggled: PoleCallSiteClaims, or the early patcher.)
+    new("WorldGenerator.DeepNorthWaveFade, stretched ring (its arguments recorded first)",
       PoleFixes.Wanted,
       new Hook(() => AccessTools.Method(typeof(WorldGenerator), nameof(WorldGenerator.DeepNorthWaveFade), [typeof(float), typeof(float)]),
-        "WorldGenerator.DeepNorthWaveFade(float,float)", typeof(PoleFixes), nameof(PoleFixes.DeepNorthWaveFadePrefix), HookKind.Prefix))
+        "WorldGenerator.DeepNorthWaveFade(float,float)", typeof(PoleFixes), nameof(PoleFixes.FadeCapture), HookKind.Prefix, Priority.First, before: [EWS.GUID, EWD.GUID]))
+    { ViaProcessor = true, FailureMessage = "Could not patch WorldGenerator.DeepNorthWaveFade, so the calm sea keeps the game's circle: " },
+    new("WorldGenerator.DeepNorthWaveFade, stretched ring (its arguments divided last)",
+      PoleFixes.Wanted,
+      new Hook(() => AccessTools.Method(typeof(WorldGenerator), nameof(WorldGenerator.DeepNorthWaveFade), [typeof(float), typeof(float)]),
+        "WorldGenerator.DeepNorthWaveFade(float,float)", typeof(PoleFixes), nameof(PoleFixes.FadeReset), HookKind.Prefix, Priority.Last, after: [EWS.GUID, EWD.GUID]))
     { ViaProcessor = true, FailureMessage = "Could not patch WorldGenerator.DeepNorthWaveFade, so the calm sea keeps the game's circle: " },
     // BC's own sea (SeaPatches): the waves that boats, swimmers and fish feel follow the world's own Deep North instead of the game's circle, the
     // way the water BC draws does. Both run the game's code until the sea field is ready, and are on while the world's sea is a candidate for
@@ -472,6 +478,14 @@ public partial class BetterContinents
     {
       LogError("Could not switch the patches that follow the baked layer: " + e);
     }
+  }
+
+  // The offline tests: the toggles whose name contains `part`, switched to what the settings want now, as DynamicPatch switches them (their own priorities and orders).
+  internal static void UpdateTogglesNamed(string part)
+  {
+    foreach (var toggle in TogglesBeforeWorldSize.Concat(TogglesAfterWorldSize))
+      if (toggle.Name.Contains(part))
+        toggle.Update(Settings);
   }
 
   // The toggles these settings want on, by name (the offline tests compare it with the rules as they were written
@@ -653,6 +667,8 @@ public partial class BetterContinents
       // 0.11.0: a world of version 13 gets the ring fixes (Settings.RingFixes); a layout's ratio is World Size / 10000, 1 when the world is not laid out.
       WorldSizeHelper.PatchWorldSize(HarmonyInstance, Settings.WorldSize, Settings.EdgeSize, Settings.RingFixes, LayoutGeometry(Settings).WorldRadius / 10000.0);
 
-    WorldSizeHelper.PatchLayout(HarmonyInstance, LayoutGeometry(Settings));
+    // 0.12.0: the rings of a world Better Continents shapes are its own, also where the layout is the game's (a world of the game's size, or one made before 0.10). Not where
+    // Expand World Size is installed: it sizes and lays out every world, rings included, and Better Continents leaves the layout to it as before (LayoutGeometry).
+    WorldSizeHelper.PatchLayout(HarmonyInstance, LayoutGeometry(Settings), Settings.ShapesWorld && !ExpandWorldSizeSizes);
   }
 }

@@ -27,10 +27,17 @@ internal static class ModCompat130
       }
       State = (string?)field.GetValue(null) ?? "no status";
       BetterContinents.Log("Mod compatibility for Valheim 1.0.30: the preloader patcher reports '" + State + "' (its own lines are earlier in this log).");
+      // 0.12.0: the early claim on the pole fixes' call sites (PoleClaims reads the hook itself; this is the patcher's own word).
+      var claim = patcher?.GetType("BetterContinents.Compat.CompatPatcher")?.GetField("ClaimStatus", BindingFlags.Public | BindingFlags.Static);
+      BetterContinents.Log(claim == null
+        ? "Pole fixes: this preloader patcher is older than 0.12.0 and makes no early claim; Better Continents claims the snow paint's and the weather's ring questions with Harmony (its transpilers run first)."
+        : "Pole fixes: the preloader patcher reports '" + ((string?)claim.GetValue(null) ?? "no status") + "' for the early claim; the plugin finds " + CountBits(PoleClaims.Sites) + " of 3 call sites claimed in the game's assembly.");
     }
     catch (Exception e)
     {
       State = "could not read the patcher's state: " + e.Message;
     }
   }
+
+  private static int CountBits(int v) => (v & 1) + ((v >> 1) & 1) + ((v >> 2) & 1);
 }

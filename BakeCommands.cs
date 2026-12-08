@@ -1,4 +1,4 @@
-// Added by Wubarrk on 2026-10-07 for baked placements (0.10.4), and on 2026-10-13 for the 0.10.5 bake fixes.
+// Added by Wubarrk on 2026-10-07 for baked placements (0.10.4), and on 2026-10-13 for the 0.10.5 bake fixes, and on 2026-12-07 for the studio's 9L localization (0.12.0).
 // SPDX-License-Identifier: MIT
 
 using System;
@@ -172,7 +172,8 @@ internal static class BakeCommands
       {
         Name = local.GetPlayerName(),
         Creator = local.GetPlayerID() is var id && id != 0L ? id : BakeRunner.ConsoleCreator,
-        Notify = text => MessageHud.instance?.ShowMessage(MessageHud.MessageType.TopLeft, text),
+        // The text is English as the runner words it (the same line goes to an admin over the wire); this player's screen has it in their language.
+        Notify = text => MessageHud.instance?.ShowMessage(MessageHud.MessageType.TopLeft, BcText.Shown(text)),
       };
     return new BakeWho { Name = "server console" };
   }

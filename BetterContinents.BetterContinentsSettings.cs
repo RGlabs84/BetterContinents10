@@ -777,10 +777,14 @@ public partial class BetterContinents
       // The package's own buffer, not a copy of it.
       var binaryData = PackageBytes.Buffer(zpackage, out int length);
       Directory.CreateDirectory(Path.GetDirectoryName(path));
-      using BinaryWriter binaryWriter = new(File.Create(path + ".tmp"));
-      binaryWriter.Write(length);
-      binaryWriter.Write(binaryData, 0, length);
-      binaryWriter.Flush();
+      // The file is closed BEFORE it is moved to its name. Windows refuses to move a file that is still open ("being used by another process"); Linux allows it, which
+      // is why this went unseen until the suites ran on Windows (2026-12-07, 0.12.0): saving a preset failed there.
+      using (BinaryWriter binaryWriter = new(File.Create(path + ".tmp")))
+      {
+        binaryWriter.Write(length);
+        binaryWriter.Write(binaryData, 0, length);
+        binaryWriter.Flush();
+      }
       File.Move(path + ".tmp", path);
     }
 

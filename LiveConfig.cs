@@ -29,6 +29,7 @@ public static class LiveConfig
 
   // The RPC's package: the format, then the values in this order. A later format appends values, and a client reads
   // the ones it knows.
+  // (0.12.0: Hud and Allow Export are also among the settings ServerSync carries, BcSync; this older message of Better Continents' own still sends the same two values.)
   private const int PackageFormat = 1;
 
   // What the server sent this client this session; null = nothing yet (or this machine runs the world).
@@ -69,6 +70,9 @@ public static class LiveConfig
     WorldExport.NotAllowedReason = ExportBlockedReason;
     ConfigExportHud.SettingChanged += (_, _) => OwnValueChanged();
     ConfigExportAllowed.SettingChanged += (_, _) => OwnValueChanged();
+    // 0.12.0: the override switch, in this machine's config or written in by the server's value: what is in force is looked at again.
+    if (PoleShaderOverrides.Allowed != null)
+      PoleShaderOverrides.Allowed.SettingChanged += (_, _) => PoleShaderOverrides.Changed();
     ConfigExportSize.SettingChanged += (_, _) => ExportHud.DefaultChanged(ConfigExportSize);
     ConfigExportHeightmapAmount.SettingChanged += (_, _) => ExportHud.DefaultChanged(ConfigExportHeightmapAmount);
     ConfigExportSeaLevel.SettingChanged += (_, _) => ExportHud.DefaultChanged(ConfigExportSeaLevel);
@@ -91,6 +95,12 @@ public static class LiveConfig
   // Hud or Allow Export changed in this game's config (Configuration Manager, a file edit, another mod).
   private static void OwnValueChanged()
   {
+    // 0.12.0: ServerSync is writing the server's values into this client's entries: nothing of "this game's config" changed.
+    if (BcSync.Receiving)
+    {
+      EnforceAllowed();
+      return;
+    }
     var hud = ConfigExportHud.Value;
     var allow = ConfigExportAllowed.Value;
     var net = ZNet.instance;

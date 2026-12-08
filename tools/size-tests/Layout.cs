@@ -160,18 +160,22 @@ internal static partial class Program
     ExpectEdits("WorldGenerator.GetBiome: every band x2, the Swamp's limit too", "GetBiomeTranspiler", "WorldGenerator.GetBiome",
       "ldc.r4 2000 -> ldc.r4 4000", "ldfld maxMarshDistance * 2", "ldc.r8 6000 -> ldc.r8 12000", "ldc.r4 10000 -> ldc.r4 20000",
       "ldc.r8 3000 -> ldc.r8 6000", "ldc.r4 8000 -> ldc.r4 16000", "ldc.r8 600 -> ldc.r8 1200", "ldc.r4 6000 -> ldc.r4 12000", "ldc.r8 5000 -> ldc.r8 10000");
-    Expect("WorldGenerator.IsAshlands: the Ashlands' ring past 24000 m from 8000 m south", "AshlandsTranspiler", "WorldGenerator.IsAshlands",
-      "ldsfld ashlandsYOffset -> ldc.r4 -8000", "ldsfld ashlandsMinDistance -> ldc.r4 24000");
+    // 0.12.0: the rings are not constants written into the code any more. Each number becomes the load of a field of WorldSizeHelper.RingNumbers and each WorldAngle call a call
+    // of RingNumbers.Angle, so that no other mod's search finds a number to change; the fields hold the layout's values (checked where the functions are called, below).
+    Expect("WorldGenerator.IsAshlands: the angle, the wobble, the centre and the radius are Better Continents'", "AshlandsTranspiler", "WorldGenerator.IsAshlands",
+      "call WorldAngle -> call Angle", "ldc.r8 100 -> ldsfld AshWobble", "ldsfld ashlandsYOffset -> ldsfld AshOffset", "ldsfld ashlandsMinDistance -> ldsfld AshRadius");
     Expect("WorldGenerator.GetAshlandsOceanGradient: the same ring", "AshlandsTranspiler", "WorldGenerator.GetAshlandsOceanGradient",
-      "ldsfld ashlandsYOffset -> ldc.r4 -8000", "ldsfld ashlandsYOffset -> ldc.r4 -8000", "ldsfld ashlandsMinDistance -> ldc.r4 24000");
+      "ldsfld ashlandsYOffset -> ldsfld AshOffset", "call WorldAngle -> call Angle", "ldc.r8 100 -> ldsfld AshWobble", "ldsfld ashlandsYOffset -> ldsfld AshOffset", "ldsfld ashlandsMinDistance -> ldsfld AshRadius");
     Expect("WorldGenerator.GetAshlandsHeight: the same ring (its 10150 m limit is the world-size group's)", "AshlandsTranspiler", "WorldGenerator.GetAshlandsHeight",
-      "ldsfld ashlandsYOffset -> ldc.r4 -8000", "ldsfld ashlandsYOffset -> ldc.r4 -8000", "ldsfld ashlandsMinDistance -> ldc.r4 24000");
-    Expect("WorldGenerator.CreateAshlandsGap: the same ring", "AshlandsTranspiler", "WorldGenerator.CreateAshlandsGap",
-      "ldsfld ashlandsYOffset -> ldc.r4 -8000", "ldsfld ashlandsMinDistance -> ldc.r4 24000");
-    Expect("WorldGenerator.IsDeepnorth: the Deep North's ring past 24000 m from 8000 m north", "IsDeepnorthTranspiler", "WorldGenerator.IsDeepnorth",
-      "ldc.r8 4000 -> ldc.r8 8000", "ldc.r8 12000 -> ldc.r8 24000");
-    Expect("WorldGenerator.CreateDeepNorthGap: the same ring", "DeepNorthTranspiler", "WorldGenerator.CreateDeepNorthGap",
-      "ldc.r4 4000 -> ldc.r4 8000", "ldc.r8 12000 -> ldc.r8 24000");
+      "call WorldAngle -> call Angle", "ldc.r8 100 -> ldsfld AshWobble", "ldsfld ashlandsYOffset -> ldsfld AshOffset", "ldsfld ashlandsYOffset -> ldsfld AshOffset", "ldsfld ashlandsMinDistance -> ldsfld AshRadius");
+    Expect("WorldGenerator.CreateAshlandsGap: the same ring, and the gap's width", "AshlandsGapTranspiler", "WorldGenerator.CreateAshlandsGap",
+      "call WorldAngle -> call Angle", "ldc.r8 100 -> ldsfld AshWobble", "ldsfld ashlandsYOffset -> ldsfld AshOffset", "ldsfld ashlandsMinDistance -> ldsfld AshRadius", "ldc.r8 400 -> ldsfld Gap");
+    Expect("WorldGenerator.IsDeepnorth: the Deep North's ring", "IsDeepnorthTranspiler", "WorldGenerator.IsDeepnorth",
+      "call WorldAngle -> call Angle", "ldc.r8 100 -> ldsfld DeepWobble", "ldc.r8 4000 -> ldsfld DeepOffset", "ldc.r8 12000 -> ldsfld DeepRadius");
+    Expect("WorldGenerator.CreateDeepNorthGap: the same ring, and the gap's width", "DeepNorthTranspiler", "WorldGenerator.CreateDeepNorthGap",
+      "call WorldAngle -> call Angle", "ldc.r8 100 -> ldsfld DeepWobble", "ldc.r4 4000 -> ldsfld DeepOffsetF", "ldc.r8 12000 -> ldsfld DeepRadius", "ldc.r8 400 -> ldsfld Gap");
+    Expect("WorldGenerator.DeepNorthWaveFade: the calm sea's felt circle is claimed too, with its own numbers (the game's)", "DeepNorthFadeTranspiler", "WorldGenerator.DeepNorthWaveFade",
+      "call WorldAngle -> call Angle", "ldc.r8 100 -> ldsfld FadeWobble", "ldc.r4 4000 -> ldsfld FadeOffsetF", "ldc.r8 12000 -> ldsfld FadeRadius");
     Expect("WorldGenerator.FindLakes: lakes looked for within 20000 m", "FindLakesTranspiler", "WorldGenerator.FindLakes",
       "ldc.r4 -10000 -> ldc.r4 -20000", "ldc.r4 -10000 -> ldc.r4 -20000", "ldc.r4 10000 -> ldc.r4 20000", "ldc.r4 10000 -> ldc.r4 20000", "ldc.r4 10000 -> ldc.r4 20000");
     Expect("WorldGenerator.FindStreamStartPoint: streams' sources within 20000 m either way", "FindStreamStartPointTranspiler", "WorldGenerator.FindStreamStartPoint",
@@ -236,10 +240,8 @@ internal static partial class Program
     var harmony = new Harmony("size-tests.layout");
     var group = new Group(
       new WorldSizeHelper.Part(() => Target(typeof(AltBiomeWorldData), "MapSpaceToWorldSpace", [typeof(float)]), transpiler: "GridToWorldTranspiler"),
-      new WorldSizeHelper.Part(() => Target(typeof(AltBiomeWorldData), "WorldSpaceToMapSpace", [typeof(float)]), transpiler: "WorldToGridTranspiler"),
-      new WorldSizeHelper.Part(() => Target(typeof(WorldGenerator), "IsAshlands", XY), transpiler: "AshlandsTranspiler"),
-      new WorldSizeHelper.Part(() => Target(typeof(WorldGenerator), "GetAshlandsOceanGradient", XY), transpiler: "AshlandsTranspiler"),
-      new WorldSizeHelper.Part(() => Target(typeof(WorldGenerator), "IsDeepnorth", XY), transpiler: "IsDeepnorthTranspiler"));
+      new WorldSizeHelper.Part(() => Target(typeof(AltBiomeWorldData), "WorldSpaceToMapSpace", [typeof(float)]), transpiler: "WorldToGridTranspiler"));
+    // 0.12.0: the rings are a claim of their own (WorldSizeHelper.PatchRings), patched with the layout's ratio.
     int mark = CapturingLogHandler.Lines.Count;
     try
     {
@@ -258,7 +260,9 @@ internal static partial class Program
 
       var size = new WorldGeometry(20000f, 500f);
       WorldSizeHelper.Layout.Assume(size);
-      Check(group.Update(harmony, size) && group.Patched, "World Size 20000: patched");
+      WorldSizeHelper.PatchRings(harmony, true, size.WorldRadius / 10000.0);
+      // GetAshlandsHeight calls the engine, so .NET cannot compile it here: 6 of the 7 ring functions are patched in this suite.
+      Check(group.Update(harmony, size) && group.Patched && WorldSizeHelper.RingsPatched && WorldSizeHelper.RingsHeld >= WorldSizeHelper.RingFunctions - 1, $"World Size 20000: patched, and the rings claimed ({WorldSizeHelper.RingsHeld} of {WorldSizeHelper.RingFunctions} functions)");
       Check(AltBiomeWorldData.MapSpaceToWorldSpace(0f) == -23994f && AltBiomeWorldData.MapSpaceToWorldSpace(3999f) == 23994f,
         $"the grid's 4000 points run from -23994 m to 23994 m ({AltBiomeWorldData.MapSpaceToWorldSpace(0f)} to {AltBiomeWorldData.MapSpaceToWorldSpace(3999f)})");
       int roundTrips = 0;
@@ -282,11 +286,12 @@ internal static partial class Program
       // own circle, and boats and fish float on DeepNorthWaveFade, so it must not move (AshlandsWater).
       var parts = ((WorldSizeHelper.Part[])typeof(WorldSizeHelper.Group).GetField("parts", BindingFlags.NonPublic | BindingFlags.Instance)!
         .GetValue(WorldSizeHelper.Layout)!).Select(p => p.ToString()).ToList();
-      Check(parts.Contains("WorldGenerator.IsDeepnorth") && !parts.Contains("WorldGenerator.DeepNorthWaveFade")
-            && Math.Abs(WorldGenerator.DeepNorthWaveFade(0f, 8100f) - 0.5) < 1e-3,
+      Check(!parts.Contains("WorldGenerator.DeepNorthWaveFade") && WorldSizeHelper.RingPartsList.Any(p => p.ToString() == "WorldGenerator.IsDeepnorth")
+            && Math.Abs((double)typeof(WorldGenerator).GetMethod("DeepNorthWaveFade")!.Invoke(null, [0f, 8100f])! - 0.5) < 1e-3,
         $"the layout moves the Deep North but not its calm sea, which fades in from the game's ring ({WorldGenerator.DeepNorthWaveFade(0f, 8100f)} at 8100 m)");
-      Check(!CapturingLogHandler.Lines.Skip(mark).Any(l => l.Contains("could not")), "no part failed to patch");
+      Check(!CapturingLogHandler.Lines.Skip(mark).Any(l => l.Contains("could not") && !l.Contains("GetAshlandsHeight")), "no part failed to patch (but GetAshlandsHeight, which cannot be compiled outside the game)");
 
+      WorldSizeHelper.PatchRings(harmony, false, 1.0);
       Check(group.Update(harmony, WorldGeometry.Vanilla) && !group.Patched && AltBiomeWorldData.MapSpaceToWorldSpace(0f) == -12282f
             && WorldGenerator.IsDeepnorth(0f, 9000f), "vanilla's size again: unpatched, vanilla's answers");
 
@@ -306,6 +311,7 @@ internal static partial class Program
     }
     finally
     {
+      try { WorldSizeHelper.PatchRings(harmony, false, 1.0); } catch { }
       harmony.UnpatchAll(harmony.Id);
       WorldSizeHelper.Layout.Assume(WorldGeometry.Vanilla);
     }

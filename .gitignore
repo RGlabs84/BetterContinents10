@@ -387,6 +387,8 @@ ExportedObj/
 *.csproj
 # The offline suites' projects (tools/*/) are part of the repository: a new one is added without git add -f.
 !tools/**/*.csproj
+# The preloader patcher's project (0.12.0: it was ignored by the rule above, so the published source could not build patchers/BetterContinents.Compat.dll).
+!patcher/*.csproj
 *.unityproj
 *.sln
 *.booproj

@@ -1,4 +1,4 @@
-// Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// Added by Wubarrk on 2026-10-07 for baked placements (0.10.4), and on 2026-12-07 for the studio's 9L localization (0.12.0).
 // SPDX-License-Identifier: MIT
 
 using System;
@@ -803,7 +803,7 @@ internal static class BakedTransfer
     var now = new Download(header);
     download = now;
     BetterContinents.Log($"Receiving the baked pieces from the server: {(header.Kind == 1 ? "a patch" : "the whole layer")}, {header.Length} bytes (revision {header.Revision})");
-    UI.Add(DownloadUiKey, () => UI.ProgressBar(now.Percent, "Better Continents: downloading the baked pieces of this world from the server ..."));
+    UI.Add(DownloadUiKey, () => UI.ProgressBar(now.Percent, BcText.L("bc_plate_download_layer")));
     if (header.Length == 0)
       Complete(now);
   }
@@ -950,7 +950,7 @@ internal static class BakedTransfer
   private static IEnumerator LoadFromCache(string id, int revision, int mine)
   {
     BetterContinents.Log($"Loading the baked pieces from the local cache, id {id}");
-    UI.Add("LoadingLayerFromCache", () => UI.DisplayMessage("Better Continents: initializing from the cached baked pieces"));
+    UI.Add("LoadingLayerFromCache", () => UI.DisplayMessage(BcText.L("bc_plate_init_layer_cache")));
     var task = Task.Run(() =>
     {
       var bytes = BakedCache.Load(id);

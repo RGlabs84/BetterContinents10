@@ -74,6 +74,43 @@ internal static class PoleShaderSwap
 
   internal static string State => state;
   private static bool saidNoGraphics;
+  /// <summary>Set by PoleShaderOverrides: the next tick gives everything back and loads again for what is wanted now.</summary>
+  internal static volatile bool ReloadAsked;
+
+  // ---- what WorldRegionShader.API asks (0.12.0) ----------------------------------------------------------------------------
+
+  /// <summary>Raised on the main thread after copies were loaded or given back.</summary>
+  internal static event Action? Changed;
+  private static void RaiseChanged()
+  {
+    try { Changed?.Invoke(); }
+    catch (Exception e) { BetterContinents.LogWarning($"Pole shader swap: a listener of the swap's change failed ({e.Message})."); }
+  }
+
+  /// <summary>"off", "regions", or "scale <S>": what the copies now loaded are for.</summary>
+  internal static string Mode => ByOriginal.Count == 0 ? "off" : loadedKey == "regions" ? "regions" : "scale " + Exact(loadedFor).ToString("0.####", CultureInfo.InvariantCulture);
+  internal static bool Loaded => ByOriginal.Count > 0;
+  internal static bool LoadedRegions => ByOriginal.Count > 0 && loadedKey == "regions";
+  /// <summary>How many times the game's the rings of the loaded copies are; 1 while off, and by region (no rings).</summary>
+  internal static float LoadedScale => ByOriginal.Count > 0 && loadedKey != "regions" && loadedFor > 0f ? loadedFor : 1f;
+  internal static string[] CoveredNames => ByOriginal.Keys.ToArray();
+  internal static bool Covers(string name) => ByOriginal.ContainsKey(name);
+  internal static bool IsCopyId(int instanceId) => CopyIds.Contains(instanceId);
+
+  // The game's own shader for a name, as the swap knows it: the one most swapped materials had; else looked for among the loaded shaders, once per load.
+  private static readonly Dictionary<string, Shader?> OriginalsByName = [];
+  internal static Shader? OriginalFor(string name)
+  {
+    if (OriginalsByName.TryGetValue(name, out var known) && known != null)
+      return known;
+    Shader? original = null;
+    int most = 0;
+    foreach (var group in Swapped.Values.Where(e => e.Name == name && e.Original != null).GroupBy(e => e.Original))
+      if (group.Count() > most) { most = group.Count(); original = group.Key; }
+    original ??= GameShader(name);
+    OriginalsByName[name] = original;
+    return original;
+  }
   /// <summary>Offline tests: whether the swap is wanted, in place of the switch and the pole fixes.</summary>
   internal static Func<bool>? WantedOverride;
   internal static void ResetForTest() { saidNoGraphics = false; gaveUp = false; state = "off"; }
@@ -201,6 +238,16 @@ internal static class PoleShaderSwap
   [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
   private static void TickWork(bool want)
   {
+    // 0.12.0: one swap at a time. While this one is wanted (and has not given up), another mod's copy of it is held (ForeignPoleSwaps); it is let go when this one is not.
+    ForeignPoleSwaps.Hold(want && !gaveUp, Time.unscaledTime);
+    // Another mod's region source came, went or changed (PoleShaderOverrides): the copies and every look given are made again from nothing.
+    if (ReloadAsked)
+    {
+      ReloadAsked = false;
+      if (Swapped.Count > 0 || ByOriginal.Count > 0)
+        Leave();
+      PoleShaderRegions.ForgetCells();
+    }
     if (!want)
     {
       if (Swapped.Count > 0 || ByOriginal.Count > 0)
@@ -211,6 +258,12 @@ internal static class PoleShaderSwap
     }
     if (gaveUp)
       return;
+    // A held swap gives its materials back on its own next tick: this one starts after that, so that it never takes another mod's copy for the game's shader.
+    if (ByOriginal.Count == 0 && ForeignPoleSwaps.StillGivingBack(Time.unscaledTime))
+    {
+      state = "waiting for another mod's swap to give the game's shaders back";
+      return;
+    }
     // One read: the mode and the scale are set on this thread, but the same answer must name the files and the load. By region, the rings are taken out and no scale is used.
     bool regions = PoleFixes.ShaderRegions;
     float scale = regions ? 1f : PoleFixes.ShaderScale;
@@ -341,6 +394,7 @@ internal static class PoleShaderSwap
         BetterContinents.LogWarning($"Pole shader swap: no copy of {name} with the Ashlands' look: what draws with it keeps the plain look in the Ashlands.");
     }
     state = $"by region: {ByOriginal.Count} shader(s) without rings, {DeepCopies.Count} with the Deep North's look, {AshCopies.Count} with the Ashlands'";
+    RaiseChanged();
     BetterContinents.Log($"Pole shader swap: on by region ({string.Join(", ", ByOriginal.Keys)}): the rings are taken out, and the Deep North's and the Ashlands' looks are given where this world has them.");
   }
 
@@ -408,6 +462,7 @@ internal static class PoleShaderSwap
       return;
     }
     state = $"{ByOriginal.Count} shader(s) for a stretch of {s:0.###}";
+    RaiseChanged();
     BetterContinents.Log($"Pole shader swap: on for a stretch of {s:0.###}: {string.Join(", ", ByOriginal.Keys)}.");
   }
 
@@ -476,7 +531,7 @@ internal static class PoleShaderSwap
       int id = shader.GetInstanceID();
       // The copies have the game's names: a shader is the game's own when it has a targeted name and is no copy (this load's, or one an earlier load left alive).
       if (!Seen.TryGetValue(id, out var patched))
-        Seen[id] = patched = !CopyIds.Contains(id) && ByOriginal.TryGetValue(shader.name, out var found) ? found : null;
+        Seen[id] = patched = !CopyIds.Contains(id) && !ForeignPoleSwaps.IsCopy(id) && ByOriginal.TryGetValue(shader.name, out var found) ? found : null;
       if (patched == null)
         continue;
       string colours = patched.OriginalName == SeaDraw.GameShaderName ? WaterColours(material) : "";
@@ -604,6 +659,9 @@ internal static class PoleShaderSwap
     loadedKey = "";
     bool forFixes = loadedForFixes;
     loadedForFixes = false;
+    OriginalsByName.Clear();
+    if (had)
+      RaiseChanged();
     if (had || others > 0 || stuck > 0)
       BetterContinents.Log($"Pole shader swap: off; restored {back} of {total} swapped material(s) ({destroyed} destroyed by the game meanwhile) and {others} other material(s) that held a copy; {stuck} keep a copy (the game's shader is not loaded).");
     if (had && forFixes)

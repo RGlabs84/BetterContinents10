@@ -1,4 +1,4 @@
-﻿// Modified by Wubarrk on 2026-09-22 for Valheim 1.0.15 support (0.8.0) and alt-biome planting (0.8.1), and on 2026-10-06 for 16k worlds (0.10.3), and on 2026-10-07 for baked placements (0.10.4).
+﻿// Modified by Wubarrk on 2026-09-22 for Valheim 1.0.15 support (0.8.0) and alt-biome planting (0.8.1), and on 2026-10-06 for 16k worlds (0.10.3), and on 2026-10-07 for baked placements (0.10.4), and on 2026-12-07 for the studio's 9L localization (0.12.0).
 
 using HarmonyLib;
 using TMPro;
@@ -18,7 +18,8 @@ public partial class BetterContinents
         {
             if (LastConnectionError != null)
             {
-                ___m_connectionFailedError.text = LastConnectionError;
+                // The text is kept in English (the log has it so); the screen has it in the player's language when a bc_msg_ key knows it.
+                ___m_connectionFailedError.text = BcText.Shown(LastConnectionError);
                 LastConnectionError = null;
             }
         }

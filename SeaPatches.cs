@@ -103,12 +103,24 @@ internal static class SeaPatches
     return new Vector2(x, (float)((double)z + 4000.0)).magnitude > (float)(12000.0 + (double)num);
   }
 
+  /// <summary>The game's own WorldGenerator.IsAshlands (1.0) with the shader's numbers: the ring the terrain, vegetation, rock and piece shaders draw the Ashlands' look past.</summary>
+  internal static bool GameAsh(float x, float z)
+  {
+    double num = (double)WorldGenerator.WorldAngle(x, z) * 100.0;
+    return (double)DUtils.Length(x, (float)((double)z + (double)ShaderAshOffset)) > (double)ShaderAshRadius + num;
+  }
+
+  // The ring the water shader draws is a number compiled into the shader: 12000 m from a centre 4000 m north. The game's fields that hold the same two numbers
+  // (WorldGenerator.ashlandsMinDistance and ashlandsYOffset) are NOT read for it since 0.12.0: Expand World Data 1.86 overwrites them with its own ring (28800 and -9600 on a
+  // world of 24000 m), and the shader does not follow.
+  internal const float ShaderAshRadius = 12000f, ShaderAshOffset = -4000f;
+
   /// <summary>The game's own WorldGenerator.GetAshlandsOceanGradient (1.0) above 0, whose ring the shader draws as the Ashlands' red, as it is
   /// before the layout or a heat map moves it: a copy of its formula, 12000 m from (0, 4000).</summary>
   internal static bool GameHot(float x, float z)
   {
-    double num = (double)WorldGenerator.WorldAngle(x, z + WorldGenerator.ashlandsYOffset) * 100.0;
-    return (float)(((double)DUtils.Length(x, z + WorldGenerator.ashlandsYOffset) - ((double)WorldGenerator.ashlandsMinDistance + num)) / 300.0) > 0f;
+    double num = (double)WorldGenerator.WorldAngle(x, z + ShaderAshOffset) * 100.0;
+    return (float)(((double)DUtils.Length(x, z + ShaderAshOffset) - ((double)ShaderAshRadius + num)) / 300.0) > 0f;
   }
 
   // ---- the field's life -------------------------------------------------------------------------------------------

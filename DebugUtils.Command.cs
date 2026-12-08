@@ -1,4 +1,4 @@
-﻿// Modified by Wubarrk on 2026-10-04 for the unifying refactor (0.10.0), and on 2026-10-06 for 16k worlds (0.10.3), and on 2026-10-07 for baked placements (0.10.4).
+﻿// Modified by Wubarrk on 2026-10-04 for the unifying refactor (0.10.0), and on 2026-10-06 for 16k worlds (0.10.3), and on 2026-10-07 for baked placements (0.10.4), and on 2026-12-07 for the studio's Menus schema v2.1 and 9L localization (0.12.0).
 
 using System;
 using System.Collections;
@@ -381,6 +381,18 @@ public partial class DebugUtils
         {
             private static Rect settingWindowRect;
             private static Vector2 settingWindowScrollPos;
+            // Menus schema v2.1, rule 3: where the player left the window ([BetterContinents.Windows] Settings Window X / Y; -1 = under the 'Debug Mode Enabled' line at the top left).
+            private static readonly BcWindows.Spot spot = new(() => BetterContinents.ConfigSettingsWindowX, () => BetterContinents.ConfigSettingsWindowY);
+            private static GUIStyle footerStyle;
+
+            /// <summary>UI.SetDebugMenu: the window opens at its saved spot, and its spot is kept when it closes.</summary>
+            internal static void Opened(bool open)
+            {
+                if (open)
+                    spot.Place(ref settingWindowRect, 10f, 44f);
+                else
+                    spot.Save(settingWindowRect);
+            }
 
             private static readonly Dictionary<Type, Action<Command>> DefaultDrawers = new() {
                     {typeof(bool), DrawBoolField}
@@ -388,14 +400,24 @@ public partial class DebugUtils
 
             public static void DrawSettingsWindow()
             {
+                // A GUILayout window only grows: after a change of resolution it is laid out again, so it is never taller than the screen (rule 5).
+                if (settingWindowRect.height > Screen.height)
+                    settingWindowRect.height = 0f;
+                var before = settingWindowRect;
                 settingWindowRect = GUILayout.Window(
                     (ModInfo.Name + "SettingsWindow").GetHashCode(),
                     settingWindowRect,
                     Window,
                     "Better Continents",
+                    // The same frame as the export window (Menus schema v2.1: one look for the mod). It was the skin's own see-through grey, which let the text
+                    // behind it show through (seen in the game, 2026-12-07).
+                    BcWindows.WindowStyle(),
                     GUILayout.MinWidth(Mathf.Max(LeftColumnWidth + RightColumnWidth + 100, NoisePreviewSize + 100)),
-                    GUILayout.MinHeight(Screen.height - 250)
+                    GUILayout.MinHeight(Mathf.Max(200, Screen.height - 250)),
+                    GUILayout.MaxHeight(Screen.height)
                     );
+                // Rules 3 and 4: a drag is noted and written once the mouse button is up, and the whole window stays on the screen.
+                spot.After(before, ref settingWindowRect);
                 if (settingWindowRect.Contains(Input.mousePosition))
                 {
                     Input.ResetInputAxes();
@@ -521,20 +543,13 @@ public partial class DebugUtils
 
             private static void Window(int _)
             {
-                GUILayout.BeginVertical(new GUIStyle
-                { normal = new GUIStyleState { background = Texture2D.grayTexture } });
+                GUILayout.BeginVertical();
 
                 GUILayout.BeginHorizontal(GUI.skin.box);
                 {
-                    GUILayout.Label("Better Continents World Settings", GUILayout.ExpandWidth(true));
-                    if (GUILayout.Button("Close", GUILayout.ExpandWidth(false)))
-                    {
-                        UI.CloseDebugMenu();
-                    }
+                    GUILayout.Label(BcText.L("bc_debug_settings_title"), GUILayout.ExpandWidth(true));
                 }
                 GUILayout.EndHorizontal();
-
-                GUI.DragWindow(new Rect(0, 0, 10000, 20));
 
                 settingWindowScrollPos = GUILayout.BeginScrollView(settingWindowScrollPos, false, true);
 
@@ -546,10 +561,25 @@ public partial class DebugUtils
 
                 GUILayout.EndScrollView();
 
+                // Menus schema v2.1, rule 6: a Close button at the bottom, and a footer that says how else it closes and that it moves.
+                footerStyle ??= new GUIStyle(GUI.skin.label) { wordWrap = true, fontSize = 11 };
+                GUILayout.BeginHorizontal();
+                {
+                    GUILayout.Label(BcText.L("bc_debug_footer"), footerStyle, GUILayout.ExpandWidth(true));
+                    if (GUILayout.Button(new GUIContent(BcText.L("bc_win_close"), BcText.L("bc_debug_close_tip")), GUILayout.MinWidth(140), GUILayout.ExpandWidth(false)))
+                    {
+                        UI.CloseDebugMenu();
+                    }
+                }
+                GUILayout.EndHorizontal();
+
                 if (!DrawCurrentDropdown())
                     DrawTooltip(settingWindowRect);
 
                 GUILayout.EndVertical();
+
+                // Rule 2: LAST, over the whole window. Every control above has taken its own click, so a press on any empty part drags the window.
+                GUI.DragWindow(new Rect(0, 0, 10000, 10000));
             }
 
             private class CommandUIState
@@ -669,7 +699,7 @@ public partial class DebugUtils
             private static void DrawBoolField(Command cmd)
             {
                 var boolVal = (bool)cmd.getValue();
-                var result = GUILayout.Toggle(boolVal, boolVal ? "Enabled" : "Disabled", GUILayout.ExpandWidth(true));
+                var result = GUILayout.Toggle(boolVal, boolVal ? BcText.L("bc_debug_on") : BcText.L("bc_debug_off"), GUILayout.ExpandWidth(true));
                 if (result != boolVal)
                     cmd.setValue(result);
             }

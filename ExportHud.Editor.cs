@@ -1,4 +1,4 @@
-// Added by Wubarrk on 2026-10-26 for the editor pack (0.10.7).
+// Added by Wubarrk on 2026-10-26 for the editor pack (0.10.7), and on 2026-12-07 for the studio's 9L localization (0.12.0).
 // SPDX-License-Identifier: MIT
 
 using System;
@@ -38,7 +38,7 @@ public static partial class ExportHud
       return null;
     }
     if (!TryNumber(text, out var amount))
-      return "the editor pack's Heightmap Amount is not a number (or 'auto')";
+      return BcText.L("bc_editor_nan_amount");
     o.EditorAmount = amount;
     return null;
   }
@@ -52,27 +52,25 @@ public static partial class ExportHud
   private static void DrawEditorPack(Styles s, WorldExport.Options o)
   {
     GUILayout.Space(4f);
-    GUILayout.Label("Editor pack (Gaea and other terrain editors)", s.Header);
-    o.Editor = MapToggle(o.Editor, "Editor pack", "the ground as 32-bit floats, and masks",
-      "editor/: height.tif (32-bit float, the ground as Better Continents' value v), masks for water, slope, forest, biomes and locations, editor.json (how the pixels map to the world) and a README. "
-      + "Load it in Gaea (or World Machine, Houdini...), sculpt, save the height in editor/return/, and bring it back in the Import tab. Nothing else in the export changes.", s);
+    GUILayout.Label(BcText.L("bc_editor_header"), s.Header);
+    o.Editor = MapToggle(o.Editor, BcText.L("bc_editor_pack"), BcText.L("bc_editor_pack_what"), BcText.L("bc_editor_pack_tip"), s);
     if (!o.Editor)
       return;
     GUILayout.BeginHorizontal();
-    GUILayout.Label("Float files:", s.Text, GUILayout.Width(LabelWidth));
-    bool tiff = GUILayout.Toggle((o.EditorFormats & WorldExport.EditorFormat.Tiff) != 0, "TIFF (32-bit)");
-    bool raw = GUILayout.Toggle((o.EditorFormats & WorldExport.EditorFormat.Raw32) != 0, ".r32 (0 to 1)");
+    GUILayout.Label(BcText.L("bc_editor_float_files"), s.Text, GUILayout.Width(LabelWidth));
+    bool tiff = GUILayout.Toggle((o.EditorFormats & WorldExport.EditorFormat.Tiff) != 0, BcText.L("bc_editor_tiff"));
+    bool raw = GUILayout.Toggle((o.EditorFormats & WorldExport.EditorFormat.Raw32) != 0, BcText.L("bc_editor_r32"));
     var formats = (tiff ? WorldExport.EditorFormat.Tiff : 0) | (raw ? WorldExport.EditorFormat.Raw32 : 0);
     // At least one: the last one on cannot be switched off.
     if (formats != WorldExport.EditorFormat.None)
       o.EditorFormats = formats;
     GUILayout.FlexibleSpace();
     GUILayout.EndHorizontal();
-    editorAmountText = Field("Editor amount (or auto)", editorAmountText, s);
-    GUILayout.Label("The Heightmap Amount of the pack's values: auto is the larger of 2 and this world's own (2 spans -30 to 370 m, the sea at 0.15).", s.Dim);
+    editorAmountText = Field(BcText.L("bc_editor_amount"), editorAmountText, s);
+    GUILayout.Label(BcText.L("bc_editor_amount_note"), s.Dim);
     GUILayout.BeginHorizontal();
-    GUILayout.Label($"Pack size: {o.EffectiveEditorSize} px", s.Text, GUILayout.Width(LabelWidth));
-    if (Radio(o.EditorSize == 0, "same as the maps"))
+    GUILayout.Label(BcText.L("bc_editor_size", o.EffectiveEditorSize), s.Text, GUILayout.Width(LabelWidth));
+    if (Radio(o.EditorSize == 0, BcText.L("bc_editor_size_same")))
       o.EditorSize = 0;
     foreach (var size in Sizes)
     {
@@ -83,19 +81,19 @@ public static partial class ExportHud
     }
     GUILayout.FlexibleSpace();
     GUILayout.EndHorizontal();
-    o.EditorMetres = GUILayout.Toggle(o.EditorMetres, "Also height-metres.tif (the same grid in metres)");
-    GUILayout.Label("Masks", s.Text);
-    o.EditorMasks = MaskToggle(o.EditorMasks, WorldExport.EditorMask.Water, "Water", "water.png: 255 where the ground is under the game's 30 m water plane.", s);
-    o.EditorMasks = MaskToggle(o.EditorMasks, WorldExport.EditorMask.Inland, "Inland water", "water-inland.png: water that is not the Ocean biome (lakes, rivers, marsh).", s);
-    o.EditorMasks = MaskToggle(o.EditorMasks, WorldExport.EditorMask.Slope, "Slope", "slope.png: degrees / 90, 16-bit, from the float heights.", s);
-    o.EditorMasks = MaskToggle(o.EditorMasks, WorldExport.EditorMask.Forest, "Forest", "forest-density.png: how dense the forest is, 0 bare to 1 densest, 16-bit.", s);
-    o.EditorMasks = MaskToggle(o.EditorMasks, WorldExport.EditorMask.Biomes, "Biomes", "biome-<name>.png: 255 where the biome is, one file for each biome that has ground.", s);
-    o.EditorMasks = MaskToggle(o.EditorMasks, WorldExport.EditorMask.Index, "Biome index", "biome-index.png: the biome's number (biome-index.txt names them).", s);
-    o.EditorMasks = MaskToggle(o.EditorMasks, WorldExport.EditorMask.Soft, "Soft biomes", "biome-soft-<name>.png: how much of the ground's height blend each biome has (16-bit); needs the zone-corner blend.", s);
-    o.EditorMasks = MaskToggle(o.EditorMasks, WorldExport.EditorMask.Protect, "Locations", "protect-locations.png: white around every town, dungeon and boss place, so a sculptor can keep them as they are.", s);
+    o.EditorMetres = GUILayout.Toggle(o.EditorMetres, BcText.L("bc_editor_metres"));
+    GUILayout.Label(BcText.L("bc_editor_masks"), s.Text);
+    o.EditorMasks = MaskToggle(o.EditorMasks, WorldExport.EditorMask.Water, BcText.L("bc_editor_mask_water"), BcText.L("bc_editor_mask_water_tip"), s);
+    o.EditorMasks = MaskToggle(o.EditorMasks, WorldExport.EditorMask.Inland, BcText.L("bc_editor_mask_inland"), BcText.L("bc_editor_mask_inland_tip"), s);
+    o.EditorMasks = MaskToggle(o.EditorMasks, WorldExport.EditorMask.Slope, BcText.L("bc_editor_mask_slope"), BcText.L("bc_editor_mask_slope_tip"), s);
+    o.EditorMasks = MaskToggle(o.EditorMasks, WorldExport.EditorMask.Forest, BcText.L("bc_editor_mask_forest"), BcText.L("bc_editor_mask_forest_tip"), s);
+    o.EditorMasks = MaskToggle(o.EditorMasks, WorldExport.EditorMask.Biomes, BcText.L("bc_editor_mask_biomes"), BcText.L("bc_editor_mask_biomes_tip"), s);
+    o.EditorMasks = MaskToggle(o.EditorMasks, WorldExport.EditorMask.Index, BcText.L("bc_editor_mask_index"), BcText.L("bc_editor_mask_index_tip"), s);
+    o.EditorMasks = MaskToggle(o.EditorMasks, WorldExport.EditorMask.Soft, BcText.L("bc_editor_mask_soft"), BcText.L("bc_editor_mask_soft_tip"), s);
+    o.EditorMasks = MaskToggle(o.EditorMasks, WorldExport.EditorMask.Protect, BcText.L("bc_editor_mask_protect"), BcText.L("bc_editor_mask_protect_tip"), s);
     GUILayout.Label(EditorEstimate(o), s.Dim);
     if (o.EffectiveEditorSize > 8192)
-      GUILayout.Label("Past 8192 px the float file is over 256 MB; the heights go back as the 16-bit heightmap.png plus its fine file, up to 16384 px.", s.Dim);
+      GUILayout.Label(BcText.L("bc_editor_big_note"), s.Dim);
   }
 
   private static WorldExport.EditorMask MaskToggle(WorldExport.EditorMask masks, WorldExport.EditorMask which, string label, string tip, Styles s)
@@ -112,8 +110,7 @@ public static partial class ExportHud
     var m = o.EditorMasks;
     int eight = ((m & WorldExport.EditorMask.Water) != 0 ? 1 : 0) + ((m & WorldExport.EditorMask.Inland) != 0 ? 1 : 0) + ((m & WorldExport.EditorMask.Index) != 0 ? 1 : 0) + ((m & WorldExport.EditorMask.Protect) != 0 ? 1 : 0);
     int sixteen = ((m & WorldExport.EditorMask.Slope) != 0 ? 1 : 0) + ((m & WorldExport.EditorMask.Forest) != 0 ? 1 : 0);
-    return $"The pack: {floats} float file(s) of {4 * mpx:0} MB each and masks of 1 to 2 bytes a pixel before compression ({eight} of 8 bits, {sixteen} of 16, and a file for each biome); "
-           + "it takes about as long as the terrain pass of an export, and about the same memory.";
+    return BcText.L("bc_editor_estimate", floats, (4 * mpx).ToString("0"), eight, sixteen);
   }
 
   // ---- the Import tab: Editor return -----------------------------------------------------------------------------------------
@@ -136,13 +133,13 @@ public static partial class ExportHud
       var editor = Path.Combine(f.Path, "editor");
       if (!Directory.Exists(editor))
       {
-        editorReturnProblem = "This export has no editor/ folder: export with the editor pack on first.";
+        editorReturnProblem = BcText.L("bc_editor_no_folder");
         return;
       }
       var ret = IngestOptionsFinder(f.Path, out var error);
       if (ret == null)
       {
-        editorReturnProblem = error ?? "nothing found";
+        editorReturnProblem = error ?? BcText.L("bc_editor_nothing_found");
         return;
       }
       editorReturnFound = Path.GetFileName(ret);
@@ -161,15 +158,14 @@ public static partial class ExportHud
     var f = importSelected >= 0 && importSelected < importList.Count ? importList[importSelected] : null;
     CaptureEditorReturn(f);
     GUILayout.Space(6f);
-    GUILayout.Label("Editor return (the ground you made in Gaea or another editor)", s.Header);
-    GUILayout.Label("Save the editor's height in the export's editor/return/ folder (height.tif, or .r32), then press Bring it back: a new folder "
-                    + "<export>-edited is made beside the export with heightmap.png and its fine file, and the other maps copied. Pick that folder above and Make preset.", s.Dim);
+    GUILayout.Label(BcText.L("bc_editor_return_header"), s.Header);
+    GUILayout.Label(BcText.L("bc_editor_return_intro"), s.Dim);
     if (editorReturnReady)
-      GUILayout.Label($"Found: editor/return/{editorReturnFound}", s.Text);
+      GUILayout.Label(BcText.L("bc_editor_found", editorReturnFound), s.Text);
     else if (editorReturnProblem.Length > 0)
       GUILayout.Label(editorReturnProblem, s.Dim);
     GUILayout.BeginHorizontal();
-    GUILayout.Label("Orientation:", s.Text, GUILayout.Width(LabelWidth));
+    GUILayout.Label(BcText.L("bc_editor_orientation"), s.Text, GUILayout.Width(LabelWidth));
     for (int k = 0; k < EditorOrientChoices.Length; k++)
     {
       if (k == 5)
@@ -179,25 +175,25 @@ public static partial class ExportHud
         GUILayout.BeginHorizontal();
         GUILayout.Label("", s.Text, GUILayout.Width(LabelWidth));
       }
-      if (Radio(editorOrientIndex + 1 == k, EditorOrientChoices[k]))
+      if (Radio(editorOrientIndex + 1 == k, k == 0 ? BcText.L("bc_editor_orient_auto") : EditorOrientChoices[k]))
         editorOrientIndex = k - 1;
     }
     GUILayout.FlexibleSpace();
     GUILayout.EndHorizontal();
     GUILayout.BeginHorizontal();
-    GUILayout.Label("Values are:", s.Text, GUILayout.Width(LabelWidth));
-    if (Radio(!editorUnitMetres, "the pack's (Raw build)"))
+    GUILayout.Label(BcText.L("bc_editor_values"), s.Text, GUILayout.Width(LabelWidth));
+    if (Radio(!editorUnitMetres, BcText.L("bc_editor_unit_pack")))
       editorUnitMetres = false;
-    if (Radio(editorUnitMetres, "metres"))
+    if (Radio(editorUnitMetres, BcText.L("bc_editor_unit_metres")))
       editorUnitMetres = true;
     GUILayout.FlexibleSpace();
     GUILayout.EndHorizontal();
-    editorAmountAuto = GUILayout.Toggle(editorAmountAuto, "Pick the Heightmap Amount to hold the edited heights (amount=auto)");
-    editorSeaAuto = GUILayout.Toggle(editorSeaAuto, "Pick the Sea Level so the deepest ground fits (sealevel=auto)");
-    editorPresetAfter = GUILayout.Toggle(editorPresetAfter, "Make the New World preset from the result at once");
+    editorAmountAuto = GUILayout.Toggle(editorAmountAuto, BcText.L("bc_editor_amount_auto"));
+    editorSeaAuto = GUILayout.Toggle(editorSeaAuto, BcText.L("bc_editor_sea_auto"));
+    editorPresetAfter = GUILayout.Toggle(editorPresetAfter, BcText.L("bc_editor_preset_after"));
     bool enabled = GUI.enabled;
     GUI.enabled = enabled && f != null && editorReturnReady && !EditorIngest.IsRunning;
-    if (GUILayout.Button("Bring it back") && f != null)
+    if (GUILayout.Button(BcText.L("bc_editor_bring_back")) && f != null)
     {
       var options = new IngestOptions
       {
@@ -213,13 +209,13 @@ public static partial class ExportHud
     GUI.enabled = enabled;
     if (EditorIngest.IsRunning)
     {
-      GUILayout.Label($"{EditorIngest.Phase} {EditorIngest.Progress:0}%", s.Text);
+      GUILayout.Label(BcText.L("bc_import_running", BcText.Shown(EditorIngest.Phase), EditorIngest.Progress.ToString("0")), s.Text);
       Bar(EditorIngest.Progress, s);
-      if (GUILayout.Button("Cancel", GUILayout.ExpandWidth(false)))
+      if (GUILayout.Button(BcText.L("bc_win_cancel"), GUILayout.ExpandWidth(false)))
         EditorIngest.Cancel();
     }
     else if (EditorIngest.LastResult != null)
-      GUILayout.Label(EditorIngest.LastError != null ? $"Last: {EditorIngest.LastResult}" : $"Last: made {EditorIngest.LastResult}", EditorIngest.LastError != null ? s.Error : s.Text);
-    GUILayout.Label("The console's 'bc_import edited' does the same ('bc_import edited help').", s.Dim);
+      GUILayout.Label(EditorIngest.LastError != null ? BcText.L("bc_editor_last", EditorIngest.LastResult) : BcText.L("bc_editor_last_made", EditorIngest.LastResult), EditorIngest.LastError != null ? s.Error : s.Text);
+    GUILayout.Label(BcText.L("bc_editor_console_note"), s.Dim);
   }
 }

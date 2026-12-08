@@ -1,4 +1,4 @@
-// Added by Wubarrk on 2026-11-24 for the pole fixes on plain Expand World Size worlds (0.11.0), and modified on 2026-12-06 for the shader rings of a world laid out to its own size (0.11.2).
+// Added by Wubarrk on 2026-11-24 for the pole fixes on plain Expand World Size worlds (0.11.0), and modified on 2026-12-06 for the shader rings of a world laid out to its own size (0.11.2), and on 2026-12-07 so that Better Continents' fixes are the ones in force beside Expand World Size 1.47 and Expand World Data 1.86, which carry copies of them (0.12.0).
 // SPDX-License-Identifier: MIT
 
 using System;
@@ -23,11 +23,18 @@ namespace BetterContinents;
 //   WorldGenerator.DeepNorthWaveFade   the calm sea, read by WaterVolume.GetWaterSurface, Fish, Player              -> DeepNorthWaveFade(x / S, z / S)
 //   the water shader's circles   the calm sea and the Ashlands' red are drawn by the game's shader on its own circles -> Better Continents' sea (SeaPatches, SeaDraw), whose
 //                                                                                                                       field is built from the divided rings
-//   EnvMan (UpdateEnvironment, GetBiome)   IsAshlands(x, z) and IsDeepnorth(x, camera HEIGHT): Expand World Size's transpiler divides IsAshlands' arguments twice (it finds the
-//                                          nearest Vector3.z before IsDeepnorth, which is IsAshlands'), and IsDeepnorth keeps the stock height argument -> one division each,
-//                                          and IsDeepnorth asked at z
+//   EnvMan (UpdateEnvironment, GetBiome)   IsAshlands(x, z) and IsDeepnorth(x, camera HEIGHT) -> IsAshlands(x / S, z / S) and IsDeepnorth(x / S, z / S)
 //
 // WorldGenerator.GetBiome, GetBiomeHeight and the heights are NOT touched: the ground is what the world has.
+//
+// 0.12.0, WHO IS IN FORCE. Expand World Size 1.47 and Expand World Data 1.86 took copies of these fixes (the package of 2026-12-04), and two mods then patched the same places:
+// the calm sea was divided twice (no calm sea at all), and the snow paint and the weather depended on which mod patched first. Better Continents' are the ones in force now,
+// whatever the order (PoleOwners says so in the log, one line per fix, and BetterContinents.WorldApi.Owner tells other mods):
+//   the call sites (PaintCleared, EnvMan's two)   belong to Better Continents: the early patcher (BetterContinents.Compat, before any plugin loads) points them at a hook in the
+//                                                 game's own assembly, or, without it, the transpilers here run FIRST (Priority.First, before Expand World Size and Expand World
+//                                                 Data), so nobody else finds a call to rewrite. They are claimed for good, on every world: CallStretch decides what they ask.
+//   the calm sea's arguments                      are recorded before every other prefix (FadeCapture) and written back, divided once, after every other prefix (FadeReset):
+//                                                 whatever another mod's prefix did to them in between is discarded. The ring's own numbers in the body stay whoever's they are.
 //
 // On when: the switch ("Fix Poles On Stretched Worlds", on by default) is on, Expand World Size is installed with a Stretch world other than 1, a world is loaded, and the world does
 // not use Better Continents (a Better Continents world has its own rings, or keeps the stretch at 1). With the switch off, or at stretch 1, every function here answers exactly as the
@@ -47,6 +54,64 @@ internal static class PoleFixes
   internal static bool Active => active;
   internal static float Stretch => stretch;
 
+  // ---- the claimed call sites (0.12.0) -------------------------------------------------------------------------------------
+  //
+  // What TerrainComp.PaintCleared and EnvMan's two methods divide their ring questions by: Expand World Size's Stretch world on ANY loaded world while the switch is on, 1 otherwise.
+  // Not only on a plain world (Active): the call sites are Better Continents' for good, so on a Better Continents world that Expand World Size also stretches they must still ask
+  // what Expand World Size's own transpilers asked there (it divides every other question of such a world too).
+  private static volatile float callStretch = 1f;
+  // Whether EnvMan asks IsDeepnorth at the camera's z where nothing is divided: a Better Continents world with a biome or cold map or high terrain (DeepNorthWeather.UseZ), or a
+  // world that Expand World Size sizes to anything but the game's (its own transpiler did the same from 1.47: the game's (x, camera height) is a bug that a bigger world can reach).
+  private static volatile bool weatherAsksZ;
+  internal static float CallStretch => callStretch;
+  internal static bool WeatherAsksZ => weatherAsksZ;
+
+  /// <summary>The stretch the claimed call sites divide by (pure, for the tests): Expand World Size's, in a world, with the switch on; 1 otherwise. With the switch OFF the call
+  /// sites act as Expand World Size alone would (owner, 2026-12-07): they still divide when this Expand World Size carries its own fix for them (1.47 and later), because its
+  /// transpilers find nothing to patch while Better Continents holds the calls; with an older one, off means the game's own poles.</summary>
+  internal static float CallStretchFor(bool switchOn, bool inWorld, float ewsStretch, bool ewsHasOwnFix = false) =>
+    (switchOn || ewsHasOwnFix) && inWorld && ewsStretch > 0f && ewsStretch != 1f && !float.IsInfinity(ewsStretch) && !float.IsNaN(ewsStretch) ? ewsStretch : 1f;
+
+  /// <summary>Whether Expand World Size's size makes EnvMan ask at z (pure): it is installed, a world is loaded, the switch is on (or it carries its own fix: as above), and its
+  /// radius over its stretch is not the game's 10000 m.</summary>
+  internal static bool EwsAsksZ(bool switchOn, bool inWorld, bool ewsInstalled, float ewsRadius, float ewsStretch, bool ewsHasOwnFix = false) =>
+    (switchOn || ewsHasOwnFix) && inWorld && ewsInstalled && ewsRadius > 0f && ewsStretch > 0f && ewsRadius / ewsStretch != 10000f;
+
+  /// <summary>Whether the call sites ask on Expand World Size's behalf now: the switch is off, and they divide only because it carries its own fix (PoleOwners says so).</summary>
+  internal static bool CallsAsEwsAlone => !SwitchOn && EWS.HasOwnPoleFixes && (callStretch != 1f || weatherAsksZ);
+
+  /// <summary>Sets what the claimed call sites ask, here and in the early patcher's hook (PoleClaims). Returns whether it changed.</summary>
+  internal static bool SetCalls(float s, bool asksZ)
+  {
+    bool changed = s != callStretch || asksZ != weatherAsksZ;
+    callStretch = s;
+    weatherAsksZ = asksZ;
+    PoleClaims.Push(s, asksZ);
+    return changed;
+  }
+
+  private static float ReadStretch()
+  {
+    try
+    {
+      return StretchSource != null ? StretchSource() : ModBridge.Stretch();
+    }
+    catch (Exception)
+    {
+      return 1f;
+    }
+  }
+
+  /// <summary>The call sites follow the world as it is now (DynamicPatch, and Tick: a client's values from the server arrive after the connection starts).</summary>
+  internal static bool RefreshCalls(BetterContinentsSettings settings)
+  {
+    float raw = ReadStretch();
+    float radius = 0f;
+    try { radius = BetterContinents.ExpandWorldSizeGeometry is { } g ? g.WorldRadius : 0f; } catch (Exception) { }
+    bool asksZ = BetterContinents.DeepNorthWeatherUsesZ(settings) && InWorld || EwsAsksZ(SwitchOn, InWorld, EWS.Installed, radius, raw, EWS.HasOwnPoleFixes);
+    return SetCalls(CallStretchFor(SwitchOn, InWorld, raw, EWS.HasOwnPoleFixes), asksZ);
+  }
+
   // ---- the scale of the shaders' rings (0.11.2) ----------------------------------------------------------------------------
   //
   // The shader copies (PoleShaderSwap) are made for one number: how many times the game's the world's Ashlands and Deep North rings are. Two kinds of world have rings that are not
@@ -61,10 +126,10 @@ internal static class PoleFixes
   private static volatile float layoutScale = 1f;
 
   /// <summary>How many times the game's the rings of the shader copies are wanted now: the stretch while the fixes are on, else the layout's scale; 1 = the game's own (no copies).</summary>
-  internal static float ShaderScale => active ? stretch : layoutScale;
+  internal static float ShaderScale => PoleShaderOverrides.Scale ?? (active ? stretch : layoutScale);
 
   /// <summary>Whether that scale is the one of a world Better Continents lays out to its own size (not Expand World Size's stretch).</summary>
-  internal static bool ShaderScaleIsLayout => !active && layoutScale != 1f;
+  internal static bool ShaderScaleIsLayout => PoleShaderOverrides.Scale == null && !active && layoutScale != 1f;
 
   /// <summary>World Size / 10000 of a loaded world that Better Continents lays out to its own size, rounded to four decimals; 1 for any other world (pure, for the tests).</summary>
   internal static float LayoutScale(BetterContinentsSettings settings)
@@ -87,7 +152,7 @@ internal static class PoleFixes
   private static volatile bool regions;
 
   /// <summary>Whether the shader copies are wanted by region now (then the scale above is not used).</summary>
-  internal static bool ShaderRegions => !active && regions;
+  internal static bool ShaderRegions => PoleShaderOverrides.HasSource || (!active && regions);
 
   /// <summary>Whether a loaded world's Deep North or Ashlands come from its maps, so that the shaders' looks are wanted by region (pure, for the tests): the switch, a world that
   /// Better Continents shapes, and a biome map, or a cold map or a heat map with a scale above 0.</summary>
@@ -141,6 +206,8 @@ internal static class PoleFixes
     // 0.11.2: the scale of a world laid out to its own size, for the shader copies alone (no patch depends on it, so it is not part of "changed").
     SetLayoutScale(LayoutScale(settings));
     SetRegions(RegionsWanted(settings));
+    // 0.12.0: what the claimed call sites ask (no patch depends on it either: they are claimed for good).
+    RefreshCalls(settings);
     return changed;
   }
 
@@ -173,7 +240,7 @@ internal static class PoleFixes
   /// from the server arrive after the connection starts), the patches are made again.</summary>
   internal static void Tick()
   {
-    if (!InWorld && !active && layoutScale == 1f && !regions)
+    if (!InWorld && !active && layoutScale == 1f && !regions && callStretch == 1f && !weatherAsksZ)
       return;
     float now = Time.unscaledTime;
     if (now < nextCheck)
@@ -186,6 +253,8 @@ internal static class PoleFixes
     {
       SetLayoutScale(LayoutScale(BetterContinents.Settings));
       SetRegions(RegionsWanted(BetterContinents.Settings));
+      if (RefreshCalls(BetterContinents.Settings))
+        PoleOwners.Refresh();
     }
   }
 
@@ -194,6 +263,9 @@ internal static class PoleFixes
     bool changed = on != active || (on && s != stretch);
     stretch = on ? s : 1f;
     active = on;
+    // The call sites of a plain stretched world divide by the same number (RefreshCalls sets them for every other world right after: Refresh).
+    if (changed)
+      SetCalls(on ? s : 1f, weatherAsksZ);
     if (changed)
       BetterContinents.Log(on
         ? $"Pole fixes: Expand World Size stretches this world by {s:0.###}, so the Ashlands and Deep North rings are {s:0.###} times the game's: the snow paint, the calm sea, the sea's circles and EnvMan's weather follow them."
@@ -209,8 +281,19 @@ internal static class PoleFixes
   /// <summary>The game's IsDeepnorth for a real position on a world stretched by s.</summary>
   internal static bool IsDeepnorthReal(float x, float z, float s) => WorldGenerator.IsDeepnorth(x / s, z / s);
 
-  /// <summary>IsDeepnorth(x, z) as TerrainComp asks it, answered for the stretched world while the fixes are on.</summary>
-  public static bool IsDeepnorthAt(float x, float z) => active ? IsDeepnorthReal(x, z, stretch) : WorldGenerator.IsDeepnorth(x, z);
+  /// <summary>IsDeepnorth(x, z) as TerrainComp.PaintCleared asks it: at real / CallStretch (the game's own call at stretch 1).</summary>
+  public static bool IsDeepnorthAt(float x, float z)
+  {
+    float s = callStretch;
+    return s != 1f ? WorldGenerator.IsDeepnorth(x / s, z / s) : WorldGenerator.IsDeepnorth(x, z);
+  }
+
+  /// <summary>IsAshlands(x, z) as EnvMan asks it (the camera's x and z): at real / CallStretch.</summary>
+  public static bool WeatherIsAshlands(float x, float z)
+  {
+    float s = callStretch;
+    return s != 1f ? WorldGenerator.IsAshlands(x / s, z / s) : WorldGenerator.IsAshlands(x, z);
+  }
 
   /// <summary>The game's DeepNorthWaveFade for a real position on a stretched world: the coordinates it is given, divided.</summary>
   internal static void DivideForFade(ref float wx, ref float wy, float s)
@@ -219,96 +302,146 @@ internal static class PoleFixes
     wy /= s;
   }
 
-  /// <summary>EnvMan's IsAshlands(a, b) where Expand World Size has divided both arguments k times (1 is right, 2 is its doubled division, 0 is none): the answer for the real
-  /// position is IsAshlands(real / S, real / S), which is the arguments times S^(k - 1).</summary>
-  public static bool EnvAshlands(float a, float b, int k)
-  {
-    if (!active || k == 1)
-      return WorldGenerator.IsAshlands(a, b);
-    float m = Mathf.Pow(stretch, k - 1);
-    return WorldGenerator.IsAshlands(a * m, b * m);
-  }
-
   // ---- the patches ---------------------------------------------------------------------------------------------------------
 
   private static readonly MethodInfo IsDeepnorthMethod = AccessTools.Method(typeof(WorldGenerator), nameof(WorldGenerator.IsDeepnorth), [typeof(float), typeof(float)]);
   private static readonly MethodInfo IsAshlandsMethod = AccessTools.Method(typeof(WorldGenerator), nameof(WorldGenerator.IsAshlands), [typeof(float), typeof(float)]);
+  private static readonly FieldInfo? FieldY = AccessTools.Field(typeof(Vector3), nameof(Vector3.y));
+  private static readonly FieldInfo? FieldZ = AccessTools.Field(typeof(Vector3), nameof(Vector3.z));
 
   internal static MethodBase? TerrainCompTarget() => AccessTools.Method(typeof(TerrainComp), "PaintCleared");
 
-  /// <summary>TerrainComp.PaintCleared: its one call of WorldGenerator.IsDeepnorth(float, float) becomes PoleFixes.IsDeepnorthAt.</summary>
+  // How many of each call site's calls the transpilers below took, as of their last run (Harmony runs a method's transpilers again whenever any patch of it changes): PoleOwners
+  // reads them for its line. -1 = the transpiler has not run.
+  internal static int PaintCalls = -1, UpdateEnvironmentAshlands = -1, UpdateEnvironmentDeepnorth = -1, GetBiomeAshlands = -1, GetBiomeDeepnorth = -1;
+
+  /// <summary>TerrainComp.PaintCleared: its one call of WorldGenerator.IsDeepnorth(float, float) becomes PoleFixes.IsDeepnorthAt. Run FIRST (TerrainCompClaim), on the game's own
+  /// instructions. Where the early patcher has the call site already there is no call to take, and nothing is said. Never throws.</summary>
   internal static IEnumerable<CodeInstruction> TerrainCompTranspiler(IEnumerable<CodeInstruction> instructions)
   {
     var code = new List<CodeInstruction>(instructions);
-    var helper = AccessTools.Method(typeof(PoleFixes), nameof(IsDeepnorthAt));
-    int n = 0;
-    foreach (var instruction in code)
-      if (instruction.Calls(IsDeepnorthMethod))
-      {
-        instruction.opcode = OpCodes.Call;
-        instruction.operand = helper;
-        n++;
-      }
-    if (n != 1)
-      BetterContinents.LogWarning($"Pole fixes: expected one IsDeepnorth call in TerrainComp.PaintCleared, found {n}; the snow paint keeps the game's ring where it did not match.");
+    try
+    {
+      var helper = AccessTools.Method(typeof(PoleFixes), nameof(IsDeepnorthAt));
+      int n = 0;
+      foreach (var instruction in code)
+        if (instruction.Calls(IsDeepnorthMethod))
+        {
+          instruction.opcode = OpCodes.Call;
+          instruction.operand = helper;
+          n++;
+        }
+      PaintCalls = n;
+    }
+    catch (Exception e)
+    {
+      PaintCalls = 0;
+      BetterContinents.LogWarning($"Snow paint: could not look at TerrainComp.PaintCleared ({e.Message}); it is left as it is.");
+    }
     return code;
   }
 
-  /// <summary>WorldGenerator.DeepNorthWaveFade(float, float): while the fixes are on the coordinates are divided by the stretch. This is the one answer for every machine that runs
-  /// physics (a dedicated server too, which builds no sea field): BC's sea field does not decide the felt waves of such a world (SeaPatches.FeltCandidate).</summary>
-  internal static void DeepNorthWaveFadePrefix(ref float wx, ref float wy)
-  {
-    if (!active)
-      return;
-    DivideForFade(ref wx, ref wy, stretch);
-  }
-
-  /// <summary>Rewrites EnvMan's two ring calls (one pass over an instruction list; the offline tests run it on the game's IL after Expand World Size's transpiler):
-  /// `IsAshlands(x, z)` with k divisions in front of the call becomes EnvAshlands(x, z, k) (only when k is not 0: a call nobody divided is left as it is), and
-  /// `ldloc v; ldfld Vector3.y; call IsDeepnorth` is left to DeepNorthWeather.Rewrite, whose helper divides while the fixes are on.</summary>
-  internal static List<CodeInstruction> RewriteEnvAshlands(IEnumerable<CodeInstruction> instructions, string where, out int rewritten)
+  /// <summary>EnvMan.UpdateEnvironment and EnvMan.GetBiome, on the game's own instructions (run FIRST): `IsAshlands(position.x, position.z)` becomes WeatherIsAshlands with the same
+  /// arguments, and `ldloc v; ldfld Vector3.y; call IsDeepnorth` becomes `ldloc v; ldfld y; ldloc v; ldfld z; call DeepNorthWeather.IsDeepnorth(x, y, z)`. A call that does not have that
+  /// shape is left alone and not counted. Never throws.</summary>
+  internal static List<CodeInstruction> RewriteWeather(IEnumerable<CodeInstruction> instructions, out int ashlands, out int deepnorth)
   {
     var code = new List<CodeInstruction>(instructions);
-    var helper = AccessTools.Method(typeof(PoleFixes), nameof(EnvAshlands));
-    var fieldX = AccessTools.Field(typeof(Vector3), nameof(Vector3.x));
-    var fieldZ = AccessTools.Field(typeof(Vector3), nameof(Vector3.z));
-    rewritten = 0;
-    for (int i = 0; i < code.Count; i++)
+    ashlands = deepnorth = 0;
+    try
     {
-      if (!code[i].Calls(IsAshlandsMethod))
-        continue;
-      // The window of the two arguments: back from the call to the load of Vector3.x that starts them.
-      int divisions = 0, j = i - 1;
-      bool sawZ = false, sawX = false;
-      for (; j >= 0 && i - j < 24; j--)
+      var ashHelper = AccessTools.Method(typeof(PoleFixes), nameof(WeatherIsAshlands));
+      var deepHelper = AccessTools.Method(typeof(BetterContinents.DeepNorthWeather), nameof(BetterContinents.DeepNorthWeather.IsDeepnorth), [typeof(float), typeof(float), typeof(float)]);
+      if (IsAshlandsMethod == null || IsDeepnorthMethod == null || ashHelper == null || deepHelper == null || FieldY == null || FieldZ == null)
+        return code;
+      for (int i = 0; i < code.Count; i++)
       {
-        if (code[j].opcode == OpCodes.Div)
-          divisions++;
-        else if (code[j].LoadsField(fieldZ))
-          sawZ = true;
-        else if (code[j].LoadsField(fieldX))
+        if (code[i].Calls(IsAshlandsMethod))
         {
-          sawX = true;
-          break;
+          code[i].opcode = OpCodes.Call;
+          code[i].operand = ashHelper;
+          ashlands++;
+        }
+        else if (code[i].Calls(IsDeepnorthMethod) && i >= 2 && code[i - 1].LoadsField(FieldY) && code[i - 2].IsLdloc())
+        {
+          code.Insert(i, new CodeInstruction(code[i - 2].opcode, code[i - 2].operand));
+          code.Insert(i + 1, new CodeInstruction(OpCodes.Ldfld, FieldZ));
+          i += 2;
+          code[i].opcode = OpCodes.Call;
+          code[i].operand = deepHelper;
+          deepnorth++;
         }
       }
-      if (!sawZ || !sawX || divisions % 2 != 0 || divisions > 6)
-      {
-        BetterContinents.LogWarning($"Pole fixes: the IsAshlands call in {where} does not have the shape expected ({divisions} divisions in its arguments); left as it is.");
-        continue;
-      }
-      int k = divisions / 2;
-      if (k == 0)
-        continue;
-      var load = new CodeInstruction(OpCodes.Ldc_I4, k);
-      load.labels.AddRange(code[i].labels);
-      code[i].labels.Clear();
-      code.Insert(i, load);
-      code[i + 1].opcode = OpCodes.Call;
-      code[i + 1].operand = helper;
-      i++;
-      rewritten++;
     }
+    catch (Exception e)
+    {
+      BetterContinents.LogWarning($"Weather: could not look at EnvMan's ring questions ({e.Message}); they are left as they are.");
+    }
+    return code;
+  }
+
+  // The calm sea's felt fade, WorldGenerator.DeepNorthWaveFade(float wx, float wy), on a plain stretched world. Two prefixes, on while the fixes are (Patcher's toggles):
+  //   FadeCapture   Priority.First, before Expand World Size and Expand World Data: the arguments as the caller gave them (real metres).
+  //   FadeReset     Priority.Last, after both: the arguments become the recorded ones divided by the stretch, ONCE, whatever any prefix in between did to them (Expand World
+  //                 Size 1.47's Stretch.DeepNorthWaveFade divides them too: with both dividing, the calm ring of a world stretched by 2 began at z = +32,000 m, outside the world).
+  // The body then runs once on them, with whoever's ring numbers it has. One answer for every machine that runs physics (a dedicated server too, which builds no sea field).
+  [ThreadStatic] private static float fadeX, fadeY;
+  [ThreadStatic] private static bool fadeHeld;
+
+  internal static void FadeCapture(float wx, float wy)
+  {
+    fadeX = wx;
+    fadeY = wy;
+    fadeHeld = true;
+  }
+
+  internal static void FadeReset(ref float wx, ref float wy)
+  {
+    if (!fadeHeld)
+      return;
+    fadeHeld = false;
+    wx = fadeX;
+    wy = fadeY;
+    if (active)
+      DivideForFade(ref wx, ref wy, stretch);
+  }
+
+  /// <summary>Both prefixes in their order with nothing in between (the offline tests' arithmetic, and the name the tests of 0.11.0 to 0.11.2 call).</summary>
+  internal static void DeepNorthWaveFadePrefix(ref float wx, ref float wy)
+  {
+    FadeCapture(wx, wy);
+    FadeReset(ref wx, ref wy);
+  }
+}
+
+// The claims on TerrainComp.PaintCleared and EnvMan's two methods, made once at start-up (BetterContinents.Awake's PatchAll) and kept: FIRST among the transpilers, before Expand
+// World Size's and Expand World Data's, so the calls are Better Continents' before anyone else looks for them. Harmony sorts a method's transpilers by priority every time any patch
+// of it changes, so this holds whichever mod patched first.
+[HarmonyPatch]
+internal static class PoleCallSiteClaims
+{
+  [HarmonyTranspiler, HarmonyPatch(typeof(TerrainComp), "PaintCleared"), HarmonyPriority(Priority.First), HarmonyBefore(EWS.GUID, EWD.GUID)]
+  private static IEnumerable<CodeInstruction> PaintCleared(IEnumerable<CodeInstruction> instructions) => PoleFixes.TerrainCompTranspiler(instructions);
+
+  // private void EnvMan.UpdateEnvironment(long sec, BiomeSector biome).
+  [HarmonyTranspiler, HarmonyPatch(typeof(EnvMan), "UpdateEnvironment"), HarmonyPriority(Priority.First), HarmonyBefore(EWS.GUID, EWD.GUID)]
+  private static IEnumerable<CodeInstruction> UpdateEnvironment(IEnumerable<CodeInstruction> instructions)
+  {
+    var code = PoleFixes.RewriteWeather(instructions, out int a, out int d);
+    PoleFixes.UpdateEnvironmentAshlands = a;
+    PoleFixes.UpdateEnvironmentDeepnorth = d;
+    BetterContinents.DeepNorthWeather.UpdateEnvironmentCalls = d;
+    return code;
+  }
+
+  // private BiomeSector EnvMan.GetBiome().
+  [HarmonyTranspiler, HarmonyPatch(typeof(EnvMan), "GetBiome"), HarmonyPriority(Priority.First), HarmonyBefore(EWS.GUID, EWD.GUID)]
+  private static IEnumerable<CodeInstruction> GetBiome(IEnumerable<CodeInstruction> instructions)
+  {
+    var code = PoleFixes.RewriteWeather(instructions, out int a, out int d);
+    PoleFixes.GetBiomeAshlands = a;
+    PoleFixes.GetBiomeDeepnorth = d;
+    BetterContinents.DeepNorthWeather.GetBiomeCalls = d;
     return code;
   }
 }

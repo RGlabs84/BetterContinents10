@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The preloader patcher of Better Continents 0.11.0 (Added by Wubarrk on 2026-11-25): BepInEx/patchers/BetterContinents.Compat.dll. Only Mono.Cecil and BepInEx, which the preloader provides. -->
+  <PropertyGroup>
+    <TargetFramework>net4.8</TargetFramework>
+    <AssemblyName>BetterContinents.Compat</AssemblyName>
+    <RootNamespace>BetterContinents.Compat</RootNamespace>
+    <LangVersion>9</LangVersion>
+    <Nullable>enable</Nullable>
+    <DebugType>portable</DebugType>
+    <PathMap>$(MSBuildProjectDirectory)=BetterContinents.Compat,$(NuGetPackageRoot)=nuget/</PathMap>
+    <EnableSourceLink>false</EnableSourceLink>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+    <Deterministic>true</Deterministic>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <Version>0.12.0</Version>
+    <DistDir Condition="'$(DistDir)' == ''">dist</DistDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Mono.Cecil"><HintPath>..\..\libs-Tools\Mono.Cecil.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="BepInEx"><HintPath>..\..\libs-Tools\BepInEx.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+  <Target Name="CopyPatcher" AfterTargets="Build">
+    <MakeDir Directories="$(MSBuildProjectDirectory)/../$(DistDir)/patchers" />
+    <Copy SourceFiles="$(TargetDir)BetterContinents.Compat.dll" DestinationFolder="$(MSBuildProjectDirectory)/../$(DistDir)/patchers" />
+    <Copy SourceFiles="$(TargetDir)BetterContinents.Compat.pdb" DestinationFolder="$(MSBuildProjectDirectory)/../$(DistDir)/patchers" Condition="Exists('$(TargetDir)BetterContinents.Compat.pdb')" />
+  </Target>
+</Project>

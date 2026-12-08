@@ -7,7 +7,9 @@
 //
 // Environment (set by run-autotest.ps1): BCSA_OUT (results folder), BCSA_SAVEDIR (the run's own save folder: required on Windows), BCSA_MAPS (the folder of maps: the
 // Directory of the new world), BCSA_POINTS ("name,x,z,deep|ash|none;..." in real metres), BCSA_TIMEOUT (seconds), BCSA_VERSION (the version expected), BCSA_ONLY
-// (phase letters after A, N and S).
+// (phase letters after A, N and S). BCSA_PATCHER (1: the preloader patcher is installed, so the three call sites must be claimed early; 0: by the transpilers), BCSA_WITH
+// ("ewd": Expand World Data 1.86 is installed beside it): phase W, new in 0.12.0. BCSA_MAKE_WORLD (a world name; make-world.ps1 sets it, with BCSA_SEED): MAKE that world through the New World screen and quit
+// from the menu WITHOUT entering it (a dedicated server cannot make a Better Continents world; its first load then generates the locations with the server's mods).
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -41,8 +43,11 @@ namespace BCShaderAutoTest
         static Coroutine mainRoutine;
         static string saveDir, saveRefusal;
 
-        const string WorldName = "BCShaderTest";
-        const string WorldSeed = "ShaderTest1";
+        // BCSA_MAKE_WORLD: make this world and stop at the menu (no shader checks, the world is never entered).
+        static readonly string MakeWorld = (Environment.GetEnvironmentVariable("BCSA_MAKE_WORLD") ?? "").Trim();
+        static bool MakeOnly => MakeWorld.Length > 0;
+        static readonly string WorldName = MakeWorld.Length > 0 ? MakeWorld : "BCShaderTest";
+        static readonly string WorldSeed = string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("BCSA_SEED")) ? "ShaderTest1" : Environment.GetEnvironmentVariable("BCSA_SEED").Trim();
         const string CharacterFile = "bcshaderautotest";
 
         void Awake()
@@ -277,6 +282,13 @@ namespace BCShaderAutoTest
 
             yield return RunPhase("A", "boot", PhaseA);
             yield return RunPhase("N", "a new Better Continents world from the folder of maps", PhaseN);
+            if (MakeOnly)
+            {
+                phase = "end";
+                ReportErrors(0, "log over the whole run");
+                yield return Quit();
+                yield break;
+            }
             if (inWorld)
                 yield return RunPhase("I", "what the game placed on each island (a record, no check)", PhaseI);
             if (inWorld)
@@ -284,8 +296,10 @@ namespace BCShaderAutoTest
 
             var phases = new (string, string, Func<IEnumerator>)[]
             {
+                ("W", "who is in force: the pole fixes and the two APIs (0.12.0)", PhaseW),
                 ("P", "each place gets the look of its region (swap on)", PhaseP),
                 ("O", "swap off: everything is given back; the same places with the game's own shaders; on again", PhaseO),
+                ("U", "the windows: Menus schema v2.1 in the game, and pictures of them and of the loading plate (0.12.0)", PhaseU),
                 ("L", "leaving the world gives every shader back", PhaseL),
             };
             string only = Environment.GetEnvironmentVariable("BCSA_ONLY");

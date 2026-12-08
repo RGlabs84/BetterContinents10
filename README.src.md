@@ -1,6 +1,7 @@
+<!-- README schema v4 -->
 <!--
-  SOURCE of the store README (README schema v3.1). Edit THIS file, then forge the store page:
-    python3 ~/WubarrkCODING/libs-Tools/readme-forge/forge_readme.py README.src.md HexiumDist/README.md --manifest HexiumDist/manifest.json --code-root . [--check-badges]
+  SOURCE of the store README (README schema v4). Edit THIS file, then forge the store page:
+    python3 ~/WubarrkCODING/libs-Tools/readme-forge/forge_readme.py README.src.md HexiumDist/README.md --manifest HexiumDist/manifest.json --code-root . --schema 4 [--check-badges]
   Never edit HexiumDist/README.md. Every setting name goes through {{key ...}} (the forge fails if the name is not in the code). The one NEW IN section is the current
   version's; older notes live only in HexiumDist/CHANGELOG.md.
 -->
@@ -24,21 +25,45 @@
 
 Whether you want to import a real-world map of Earth, recreate Middle-earth, sculpt realistic mountain ranges, or carve an unforgiving archipelago for a hardcore survival campaign, Better Continents makes it possible.
 
+{{shot screenshots/01-whole-world-map.jpg | The large map of a hand-made Better Continents world, the whole disc in view, with green continents, snow and lava | The whole of a hand-made 24,000 m Better Continents world on the large map.}}
+
 ---
 
-{{rune ᛞ | NEW IN {{version}} | SNOW AND ASH WHERE YOUR WORLD HAS THEM | 8b1e1e}}
+{{rune ᛞ | NEW IN {{version}} | ONE FIX, ONE OWNER | 8b1e1e}}
 
-**With {{key Pole Shader Swap (experimental)}} on, the snow look and the Ashlands' look now go where your world's Deep North and Ashlands are.** The game's shaders draw both by two fixed circles, whatever your maps say. On a world whose Deep North or Ashlands come from its maps (a biome map, a cold map, a heat map), the new {{key Pole Shader Regions}} takes the circles out: every tree, rock and build piece gets the Deep North's look where the world's own Deep North is, the Ashlands' where its Ashlands are, and neither anywhere else, and the ground is drawn as the biome it is everywhere (land outside the game's snow circle was drawn as bare brown earth before). Paint the Deep North as an island and what stands on it is snowed on; the land around it is not. The edge of a look is soft: it wanders some 40 m to either side of the painted border in tongues and bays, not along a line of map pixels. It is done with patched copies of the shaders, made once in the background from the game's own files.
+**Update the server and every player together: from {{version}} both sides need Better Continents {{version}} or later.** A server refuses a player without it, and a player with it is refused by a server without it.
 
-**A world without such maps keeps a ring, now at its own size:**
+**Better Continents' pole fixes are the ones in force, whatever else is installed.** Expand World Size 1.47 and Expand World Data 1.86 took copies of them, and two mods then patched the same places of the game. On a stretched world the calm sea of the Deep North was divided twice and was gone; the snow paint and the weather depended on which mod happened to patch first; and on a world Better Continents shapes, the rings' wobble went from 100 m to 1 % of the world's radius and their gaps from 400 m to 4 %, which moved the Ashlands' terrain along the rim of a big world.
 
-**With {{key Pole Shader Swap (experimental)}} on, a world that Better Continents lays out to its own {{key World Size}} now gets the Deep North's snow look where its own Deep North ring is.** The game's shaders draw the snow on trees, rocks, build pieces and the ground at a circle that is compiled into them: 12,000 m round a point 4,000 m south of the centre, whatever the world's size. Better Continents already moved such a world's Ashlands and Deep North rings to World Size / 10000 times the game's, so on a world of 24,000 m most of the land lay outside the shaders' circle and looked snowed on, while the biomes and the weather were right. The patched copies are now made for the world's own scale (World Size 24000: the snow look begins 19,200 m north on the axis). Until this version the swap only worked on a stretched world without Better Continents.
+| The fix | How it is held now |
+|---|---|
+| **snow paint and weather** | their ring questions are claimed before any plugin is loaded, by the small preloader patch that comes with Better Continents ({{key Claim Pole Fixes Early}}, on by default; off, or without the patch, Better Continents claims them with patches that run first) |
+| **the calm sea you feel** | the position is divided once, after every other mod's patch |
+| **the rings of your Better Continents world** | every ring number is Better Continents' own (radius, centre, wobble, gap); another mod's settings for them change nothing there |
+| **the pole shader swap** | one swap at a time: with {{key Pole Shader Swap (experimental)}} on, another mod's copy of it is held and gets its turn back when Better Continents' goes off |
+| **settings every player must share** | are the server's now: nine of them, with {{key Lock Configuration}} (on by default) so that only the server and its admins change them, also while the server runs |
 
-A ring stays a ring: a Deep North that a biome map paints somewhere else gets no snow look from the shaders. The switch is off by default and is read on each player's machine.
+{{shot screenshots/02-deep-north-border.jpg | Seen from above, snow-laden trees and snow ground at the Deep North's border, with sandy plains and green trees beyond | The Deep North meeting the plains with the pole shader swap on: each side is drawn in the look of its own region.}}
 
-**Locations on a big world with Expand World Data:** with Expand World Data installed and its `Location data` switch off (its default), nobody scaled the locations' distance windows to the world's size, so on a big world bosses and far locations were looked for inside 10,000 m. Better Continents now scales them in that case. The rest is in the CHANGELOG.
+Nothing is applied twice, in any load order, with either mod, both, or neither. The log says it plainly: one line per fix names who is in force and why, in place of the warnings 0.11.2 printed when another mod had simply patched first. The other two mods will say in their own logs that they found nothing to patch (`Failed to find a call to IsDeepnorth`, `failed to find the constant`); that is expected.
 
-🔹 **Checked for {{version}}:** offline only: the patcher's numbers for the three looks and for a scale of 2.4, when a world's looks go by region, and who scales the locations' windows. The looks by region were also seen in the game on Direct3D 11, unattended, on a new 24,000 m world with a painted biome map and a heat map: 10 of 10 places with the look of their region, each region's own weather, four borders without squares, and every material back on its own shader after switching off and after logging out. Direct3D 12 and Vulkan, a shorter unattended run each on the same world: the three sets load, 3 of 3 places get the look of their region, a Deep North border shows no squares, and leaving the world gives every material its own shader back (no weather and no switching off in those two runs).
+**The pole shader swap is the server's now.** {{key Pole Shader Swap (experimental)}} and {{key Pole Shader Regions}} were each player's own; from this version the server's values decide for everyone, and an admin can change them while the server runs. Both stay as they were in single player. {{key Allow Pole Shader Overrides}}, which lets another mod decide the looks, ships off.
+
+**For mod authors: an API to ask, so nobody has to copy.** `BetterContinents.WorldApi` answers the world's radius, edge and stretch, where its Deep North and Ashlands are, each ring's numbers, and who owns each fix; `WorldRegionShader.API` answers whether a shader is one of the swap's copies and which look a place gets. Both are read only and safe to call when Better Continents has nothing to do with the world. The details are further down, and in `docs/API.md` in the repository.
+
+🔹 **Checked for {{version}}:** offline, against the real Expand World Size 1.47.0 and Expand World Data 1.86.0, with each mod patching first in turn; the claim of the preloader patch on the game's real client and server assemblies; and a dedicated server, alone and beside Expand World Data 1.86. **Seen in the real Windows client on 2026-12-07 (Direct3D 11):** Better Continents alone, 75 checks passed of 77 (the 2 not assessed need a real key press and a real mouse drag: **Esc** closing the window, and dragging it); and beside Expand World Data 1.86, 51 passed of 51 (who is in force for each fix, and each place getting the look of its region). **Still not seen in a game:** Expand World Size 1.47 beside it, a second player joining a {{version}} server (the version check and the synced settings arriving), and the nine translations read by a native speaker.
+
+**The windows, the loading plate and your language.** The export, import and baking window (**F7**) now behaves like the game's own menus: drag it by any empty part and it remembers where you put it, **Esc** or its Close button closes it (and only it), the hint of what is under the pointer floats at the pointer, the mouse wheel scrolls it without zooming the camera, and you stand still while it is open.
+
+{{shot screenshots/03-export-window.png | The F7 window on its Export this world tab: the list of maps, the encoding settings, a Close button and a footer line | The F7 window: a Close button and a footer line say it closes with Esc or F7 and that any empty part drags it.}}
+
+The plate you see while Better Continents loads a world's settings or its baked pieces from a server is restyled to match: dark with a thin gold edge, a slim bar that fills in gold.
+
+{{shot screenshots/04-loading-plate.png | The loading plate over a snowy scene: a dark bar with a thin gold edge and a gold progress bar at 42 percent | The restyled loading plate, drawn with a sample line during play: dark, a thin gold edge and a slim bar that fills in gold.}}
+
+And everything Better Continents draws on your screen follows the game's language: English and nine more (German, French, Spanish, Brazilian Portuguese, Russian, Polish, Simplified Chinese, Korean, Japanese). **The nine are machine translations**; the *Windows and languages* section in the Toolbox says how to fix a word or add a language.
+
+{{shot screenshots/05-window-japanese.png | The same F7 window with every text in Japanese: the tabs, the list of maps, the encoding block and the Close button | The window with the game's language set to Japanese. The nine translations are machine translations.}}
 
 **Since 0.11.0:** a world you already play can get a new biome without changing the ground you have explored, with nothing else to install. Biome mods get an API. And on a world that Expand World Size stretches, the Ashlands and Deep North weather, sea and snow now sit where its poles are.**
 
@@ -57,7 +82,7 @@ A ring stays a ring: a Deep North that a biome map paints somewhere else gets no
 
 ¹ With Jotunn installed, a player refused for not having Better Continents now sees it named in Jotunn's version panel (only while the world has an upgrade; a world without one asks nothing of anyone).
 
-🔹 **Checked offline:** the distance field against brute force, the overlay and its file, the core's own 151 checks, the one-Harmony-instance rule (no patch of the core can be applied twice), the join gate's rule, the upgrade planning against a live overlay, the pole fixes on a 20 km stretch-2 grid and on the game's own code, the bridge against Expand World Data 1.73, 1.79, 1.80, 1.81 and 1.82.0, and the compatibility patch against Expand World Data 1.80 and 1.81, Jotunn 2.30.2 and Upgrade World 1.87 and 1.88. **Tested on Valheim 1.0.30 on Linux:** Expand World Data 1.82.0 and Upgrade World 1.88; and a dedicated server that loaded the compatibility patch in the real BepInEx 5.4.2360 preloader (0 `MissingMethodException`) with a client joining it. **Windows is not verified yet:** a Windows tester's run is still to come, so this README does not claim that Better Continents, its patcher or the shader swap work there.
+🔹 **Checked offline:** the distance field against brute force, the overlay and its file, the core's own 151 checks, the one-Harmony-instance rule (no patch of the core can be applied twice), the join gate's rule, the upgrade planning against a live overlay, the pole fixes on a 20 km stretch-2 grid and on the game's own code, the bridge against Expand World Data 1.73, 1.79, 1.80, 1.81 and 1.82.0, and the compatibility patch against Expand World Data 1.80 and 1.81, Jotunn 2.30.2 and Upgrade World 1.87 and 1.88. **Tested on Valheim 1.0.30 on Linux:** Expand World Data 1.82.0 and Upgrade World 1.88; and a dedicated server that loaded the compatibility patch in the real BepInEx 5.4.2360 preloader (0 `MissingMethodException`) with a client joining it. **On Windows** (since 0.11.2, and again for {{version}}): the real Windows client runs Better Continents, its preloader patch and the shader swap unattended on a new world made from maps, on Direct3D 11; what has not been seen there is listed in the NEW IN section above.
 
 ---
 
@@ -246,6 +271,35 @@ The distance comes from a field made once when the world loads, over the maps' s
 </details>
 
 <details>
+<summary>🧭 <b>The API for mods that size the world or touch its poles</b></summary>
+
+Two public static classes, bound by name with no reference to the DLL (`docs/API.md` in the repository has the snippet and the full contract). Everything is read only: a world's size, its rings and who owns a fix are decided by the world's own settings, which on a server are the server's and reach a player when they join.
+
+`BetterContinents.WorldApi`, version 1:
+
+| Call | Answer |
+|---|---|
+| `WorldRadius`, `EdgeSize`, `TotalRadius`, `Stretch`, `SizeSource` | the one size in force, in metres, the stretch that Expand World Size applies (1 without it), and whose size it is |
+| `IsDeepNorth(x, z)`, `IsAshlands(x, z)` | whether a real position is in the world's Deep North or Ashlands, by the world's own rules (a ring, a stretched ring, or its maps) |
+| `TryGetRing(pole, out centreZ, out radius, out wobble, out frequency)`, `PastRing(pole, x, z)` | a pole's ring in real metres; `true` when the ring is the world's answer, `false` when a map or another mod decides (then ask point by point) |
+| `Owner(fix)`, `Owns(fix)`, `Describe(fix)` | who is in force for `snow-paint`, `weather`, `calm-sea`, `rings`, `world-size` and `shader-swap`: `BetterContinents`, `valheim`, or a plugin's GUID. A mod with its own version of a fix stands down while `Owns` is true |
+| `InWorld`, `ShapesWorld`, `EnabledForWorld`, `FromServer`, `Changed` | the state of the world, and an event when any answer may have changed |
+| `ServerOwnedSettings`, `SettingsLocked`, `SettingsFromServer`, `ModVersion`, `MinimumVersion` | which settings are the server's, whether they are locked, and the version floor |
+
+`WorldRegionShader.API`, version 1 (from the proposal of 0.11.2):
+
+| Call | Answer |
+|---|---|
+| `Mode`, `RingScale`, `CoveredShaders`, `Changed` | `off`, `scale 2` or `regions`; the scale of the copies' rings; the game shader names covered; an event when copies are loaded or given back |
+| `IsCopy(shader)`, `GameShader(shader)`, `CurrentFor(name)` | a copy carries the game's shader name, so identity is asked here |
+| `RegionAt(x, z)`, `GroundRegionAt(x, z)` | the look an object, or the ground, gets at a real position now: 0 none, 1 Deep North, 2 Ashlands |
+| `SetRingScale(owner, scale)`, `SetRegionSource(owner, regionAt, priority)`, `OverridesAllowed` | another mod says where the looks go. Honoured only while {{key Allow Pole Shader Overrides}} is on (off by default); on a server that switch is the server's, and every player follows it |
+
+In the main menu, and on a world Better Continents has nothing to do with, every question is answered as the game itself would: 10000 m, stretch 1, the game's rings, owner `valheim`, mode `off`.
+
+</details>
+
+<details>
 <summary>⬆️ <b>Adding a biome to a world you already play</b></summary>
 
 The upgrade core is part of Better Continents (the BiomeUpgrade mod, 0.1.x, is folded in: delete `BiomeUpgrade.dll` if you still have it; Better Continents takes its patches off and says so in the log). It needs Expand World Data with the biome's yaml, and the same Better Continents version on the server and every player.
@@ -304,6 +358,8 @@ Under the hood, Better Continents integrates a high-performance [FastNoiseLite](
 * 🤝 Anyone with the mod can load and explore your shared world identically—no external dependencies or complex editors needed. On a world that uses Better Continents the server and every player must run exactly the same version of the mod (see Mixing versions).
 * 🗂️ Presets are complete world recipes (settings and every map) that you pick in the **Better Continents** box of the New World screen. Every world export makes one, `bc_import` makes one from any folder of maps, and `bc savepreset` saves the loaded world's. They live in `BetterContinents/presets/` beside the game's `worlds_local` folder. A preset keeps the settings version it was saved with, so a preset made before 0.10 still makes the world it always made; the four that ship with the mod (Continents, Pangaea, Swirls and Vanillaish) are old version 7 files and make version 11 worlds (Which version is my world?).
 * 🌱 A world's settings and maps can be handed to players in advance as a `.bcworld` file (`bc_cache export`), so joining a huge world skips the download; only 0.10 accepts the file of a version 12 world. See Sharing Maps With Players.
+
+{{shot screenshots/06-new-world-box.png | The game's New World dialog with the Better Continents Preset drop-down set to Disabled, under the Name and Seed fields | The Better Continents box of the New World screen: the preset drop-down, where a world's preset is picked.}}
 
 </details>
 
@@ -408,7 +464,11 @@ See MULTIPLAYER: Better Continents sends the world to each player on join, and `
 <details>
 <summary>🛠️ <b>Debug Mode & Zone Regeneration</b></summary>
 
-Turn on {{key Debug Mode}} in `[00 BetterContinents.Debug]` (off by default) to edit a world's settings live with the `bc` commands. On the machine that runs the world it turns `devcommands` on when you spawn, shows "Better Continents Debug Mode Enabled!" at the top left, and adds a **Better Continents** button to the Esc menu and the large map that opens the settings window (**Alt+F8** does the same). Leave it off for a world you play. The game fills a zone once and then keeps it, so after each change with the window or `bc`, and on `bc regen`, Better Continents regenerates the world's zones itself. That needs only cheats on (by Debug Mode or by typing `devcommands`).
+Turn on {{key Debug Mode}} in `[00 BetterContinents.Debug]` (off by default) to edit a world's settings live with the `bc` commands. On the machine that runs the world it turns `devcommands` on when you spawn, shows "Better Continents Debug Mode Enabled!" at the top left, and adds a **Better Continents** button to the Esc menu and the large map that opens the settings window (**Alt+F8** does the same). Leave it off for a world you play.
+
+{{shot screenshots/07-debug-window.png | The Better Continents World Settings window with its buttons, and the red Debug Mode Enabled note at the top left | The Debug Mode settings window (Alt+F8): a button for each bc command, and the red Debug Mode note at the top left.}}
+
+The game fills a zone once and then keeps it, so after each change with the window or `bc`, and on `bc regen`, Better Continents regenerates the world's zones itself. That needs only cheats on (by Debug Mode or by typing `devcommands`).
 * 🔄 **Every generated zone is reset,** except the zones within one zone (the 3 x 3 around) of something a player built, a tombstone, ground a player has worked (fields, paths, roads, levelled or dug ground), or you while you are inside a dungeon. A player on another machine keeps the zones their game has loaded around them. A location that reaches into more than one zone is kept or regenerated whole.
 * 🧍 **Players, what players built, tombstones and tamed animals are never removed.** The ground follows the new settings everywhere, kept zones included: a change that lowers the ground under a base leaves its pieces in the air (the game breaks a piece that lost its support a few seconds later), and one that raises it buries them. Make big height changes before you build, or away from what you want to keep.
 * ⏱️ **The work is spread over frames,** with a line in the console when it starts, on the way and when it finishes. If the world is saved while it runs, nothing is saved half empty: the emptied zones generate again when someone comes near. A zone that was already reset is not brought back when something is built beside it later; `bc regen` again sets a half-placed location right.
@@ -418,11 +478,29 @@ It runs in single player or on the host, in a world that uses Better Continents;
 </details>
 
 <details>
+<summary>🌐 <b>Windows and languages</b></summary>
+
+Everything Better Continents draws on your screen (the export, import and baking window, its status box, the loading plate, its messages, its box in the New World screen) is shown in the language the game is set to: English, German, French, Spanish, Brazilian Portuguese, Russian, Polish, Simplified Chinese, Korean or Japanese. Any other language shows English.
+
+* **The nine translations are machine translations.** No native speaker has reviewed them yet. Corrections are welcome.
+* **Fix a word, or add your language, without a rebuild:** the first start writes `BepInEx/config/BetterContinents/Translations/TEMPLATE-English.json`, every text with its key. Copy it to `BepInEx/config/BetterContinents/Translations/<Language>/anything.json` (the folder is the game's own name of the language: `German`, `French`, `Spanish`, `Portuguese_Brazilian`, `Russian`, `Polish`, `Chinese`, `Korean`, `Japanese`, or any other the game has), keep only the lines you change, and keep every `$1`, `$2` in a line. Your file wins, line by line; a broken file is skipped with a warning in the log.
+* **What stays English:** the console (the `bc` commands and what they answer), the log, the names and descriptions of the settings in `BetterContinents.cfg` and Configuration Manager (they are the file's keys), the Debug Mode settings window's entries (they are the `bc` commands), and text copied from a record (the last export's summary, what `bc_bake` said). A world that cannot be loaded says why in English.
+* **Beside an older version:** nothing changes on the wire. Messages between server and players still travel in English and are shown in your language on arrival; a player on a version before 0.12.0 cannot join a 0.12.0 server in any case (see NEW IN).
+* The Debug Mode settings window (Alt+F8) keeps its place too: {{key Settings Window X}} and {{key Settings Window Y}}.
+
+</details>
+
+<details>
 <summary>📤 <b>World Export and Import HUD</b></summary>
 
-Turn on {{key Hud}} in the `[09 BetterContinents.Export]` section of `BetterContinents.cfg`, or in Configuration Manager. In a world, **F9** ({{key Hud Hotkey}}) shows or hides a status box: the export's progress, the last export folder and the map pixel you stand on. **F7** ({{key Window Hotkey}}) opens a window with two tabs:
+Turn on {{key Hud}} in the `[09 BetterContinents.Export]` section of `BetterContinents.cfg`, or in Configuration Manager. In a world, **F9** ({{key Hud Hotkey}}) shows or hides a status box: the export's progress, the last export folder and the map pixel you stand on. **F7** ({{key Window Hotkey}}) opens a window with three tabs:
 * **Export this world** — every map with a line saying what it holds, all on by default; a size (1024 to 16384 px, up to {{key Largest Size}}), the Heightmap Amount and Sea Level, the fine heights, an estimate of size, memory and time, a **Cold** switch and an **Editor pack** block; then **Start export**.
 * **Import an export** — your export folders, newest first. **Make preset** builds a New World preset from one; **Use as config** loads it through `BetterContinents.cfg` instead; an **Editor return** section has **Bring it back**, the buttons for `bc_import edited`.
+* **Bake buildings** — the buttons of `bc_bake`: turn the buildings placed in the world into baked pieces that cost the game far fewer objects, with a dry run first and what `bc_bake` said below.
+
+{{shot screenshots/08-status-box.png | The F9 status box over a snowy scene, mid-export: the world, Sampling heights 33 percent and the map pixel under the player | The F9 status box while an export runs: its progress, and the map pixel you stand on.}}
+
+The window is dragged by any empty part and opens where you left it ({{key Export Window X}} and {{key Export Window Y}} in `[14 BetterContinents.Windows]`, each machine's own; -1 puts it back in its usual place). It closes with its Close button, with **Esc** or with **F7**, and by itself when the inventory, the map or the pause menu opens. While it is open you cannot walk, look or attack, as with the game's own menus; an export or an import that is running goes on after it closes.
 
 Also in `[09 BetterContinents.Export]`: {{key Allow Export}} (on; whether players connected to a server may export; the machine that runs the world always may) and {{key Default Size}} (4096), {{key Default Heightmap Amount}} (1) and {{key Default Sea Level}} (0.5), which `bc_export` and the window use unless told otherwise. On a client connected to a server that runs Better Continents 0.9.0 or later, the server's {{key Hud}} and {{key Allow Export}} replace the client's own.
 
@@ -494,7 +572,7 @@ To get the absolute most out of Better Continents, we strongly recommend pairing
 * 📚 **Expand World Data:** Better Continents finds Expand World Data's classes wherever the releases put them (1.79 moved `WorldInfo` and `BiomeManager` into namespaces; found in both places since 0.10.7) and its log line (0.11.0) names what it found: `"Expand World Data" <version> detected. Bridge: size yes, biome names yes, lava and terrain yes, minimap height yes; WorldInfo = <type>, BiomeManager = <type>. Applying compatibility.` A part it cannot reach is a warning of its own. Checked offline against Expand World Data 1.73, 1.79, 1.80, 1.81 and 1.82.0; 1.82.0 no longer needs the compatibility patch.
 * 📏 **Expand World Size:** 1.44 and later widen the game's save grid themselves (up to 65,536 m); Better Continents' {{key Wide Sectors}} does the same job with a different chunk layout, so they never both run: while Expand World Size's grid is the wider one, a new world is not made wide, and a save made with wide sectors is not loaded (the game's load error is set, nothing is saved over it, and a message names both). Remove one of the two mods to keep such a world. Expand World Size 1.45 and 1.46 still look Expand World Data's `WorldInfo` up by its old name, which 1.79 and later no longer have: on a world that uses Better Continents it is Better Continents that tells Expand World Data the world's size.
 * 🧬 **The upgrade core** (BiomeUpgrade's source, folded in): the public `BiomeUpgrade.Game.Api` is in `BetterContinents.dll`, so a mod that registers a biome rule finds it by that name. See *Biomes from other mods*. A mod built for Valheim 1.0.21 (for example The Wastes 0.0.1 by MonkeyMagicMan) that still uses the two removed members runs on 1.0.30 through the compatibility patch.
-* 🧊 **Poles on a stretched world** (Expand World Size's `Stretch world` other than 1, no Better Continents in the world): Expand World Size divides what it knows by the stretch (the biomes, the heights, lava, the minimap) and not what it does not. With {{key Fix Poles On Stretched Worlds}} on (the default) Better Continents divides the snow paint of the Deep North, the calm sea, the water shader's red and calm circles and the Ashlands and Deep North weather the same way, so at a stretch of 2 the poles begin at z = -16,000 m and +16,000 m (they were 8,000 m for these). `bc_poles at <x> <z>` prints each answer, before and after. **Experimental, off by default:** {{key Pole Shader Swap (experimental)}} also moves the rings compiled into five of the game's shaders, by making patched COPIES from your own game files (once, in `BepInEx/cache/BetterContinents/poleshaders`; nothing of the game's is shipped); any problem keeps the game's own shaders and says so once in the log. A dedicated server skips it, and it is not checked on Windows yet.
+* 🧊 **Poles on a stretched world** (Expand World Size's `Stretch world` other than 1, no Better Continents in the world): Expand World Size divides what it knows by the stretch (the biomes, the heights, lava, the minimap) and not what it does not. With {{key Fix Poles On Stretched Worlds}} on (the default) Better Continents divides the snow paint of the Deep North, the calm sea, the water shader's red and calm circles and the Ashlands and Deep North weather the same way, so at a stretch of 2 the poles begin at z = -16,000 m and +16,000 m (they were 8,000 m for these). `bc_poles at <x> <z>` prints each answer, before and after. **Experimental, off by default:** {{key Pole Shader Swap (experimental)}} also moves the rings compiled into five of the game's shaders, by making patched COPIES from your own game files (once, in `BepInEx/cache/BetterContinents/poleshaders`; nothing of the game's is shipped); any problem keeps the game's own shaders and says so once in the log. A dedicated server skips it. On Windows it runs in the real client (Direct3D 11; Direct3D 12 and Vulkan were seen with 0.11.2).
 
 </details>
 

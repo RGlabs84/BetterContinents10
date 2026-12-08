@@ -1,4 +1,4 @@
-<!-- Modified by Wubarrk on 2026-09-22 for Valheim 1.0.15 support (0.8.0) and alt-biome planting (0.8.1), and on 2026-09-24 for world export and import (0.9.0), and on 2026-10-13 for BC's own water (0.10.5), and on 2026-10-13 for lakes and clearing (0.10.5), and on 2026-10-14 for System.Text.Encoding.CodePages 8.0.0 (0.10.6). -->
+<!-- Modified by Wubarrk on 2026-09-22 for Valheim 1.0.15 support (0.8.0) and alt-biome planting (0.8.1), and on 2026-09-24 for world export and import (0.9.0), and on 2026-10-13 for BC's own water (0.10.5), and on 2026-10-13 for lakes and clearing (0.10.5), and on 2026-10-14 for System.Text.Encoding.CodePages 8.0.0 (0.10.6), and on 2026-12-07 for the studio's 9L localization (0.12.0). -->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net4.8</TargetFramework>
@@ -11,7 +11,7 @@
     <DefaultItemExcludes>$(DefaultItemExcludes);tools/**;unity/**;patcher/**;share/**</DefaultItemExcludes>
     <!-- Studio rule (2026-11-20): ship the PDB that matches the DLL (plugins/BetterContinents.pdb), no home-folder path in either file, no SourceLink.
          python3 ~/WubarrkCODING/libs-Tools/pdb_match.py dist/plugins/BetterContinents.dll dist/plugins/BetterContinents.pdb checks the pair (0.11.0). -->
-    <PathMap>$(MSBuildProjectDirectory)=BetterContinents,$(NuGetPackageRoot)=nuget/</PathMap>
+    <PathMap>$(MSBuildProjectDirectory)=BetterContinents,$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../libs-Tools'))=libs-Tools,$(NuGetPackageRoot)=nuget/</PathMap>
     <DebugType>portable</DebugType>
     <EnableSourceLink>false</EnableSourceLink>
     <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
@@ -29,12 +29,18 @@
   </ItemGroup>
   <Target Name="CopyDLL" AfterTargets="ILRepacker">
     <!-- ILRepack records the PDB's path in the merged DLL as its temporary folder under the builder's home: the entry is rewritten to the file's own name (pdb_match.py). -->
-    <Exec Command="python3 &quot;$(ProjectDir)tools/fix_rsds_path.py&quot; &quot;$(TargetPath)&quot;" ContinueOnError="true" />
+    <!-- 0.12.0: Windows has no python3 on the PATH (the launcher is py); the step failed there with a warning, and the path was fixed by hand. -->
+    <Exec Command="python3 &quot;$(ProjectDir)tools/fix_rsds_path.py&quot; &quot;$(TargetPath)&quot;" ContinueOnError="true" Condition="'$(OS)' != 'Windows_NT'" />
+    <Exec Command="py -3 -X utf8 &quot;$(ProjectDir)tools/fix_rsds_path.py&quot; &quot;$(TargetPath)&quot;" ContinueOnError="true" Condition="'$(OS)' == 'Windows_NT'" />
     <MakeDir Directories="$(ProjectDir)$(DistDir)/plugins" />
     <Copy SourceFiles="$(TargetDir)$(ProjectName).dll" DestinationFolder="$(ProjectDir)$(DistDir)/plugins" />
     <Copy SourceFiles="$(TargetDir)$(ProjectName).pdb" DestinationFolder="$(ProjectDir)$(DistDir)/plugins" Condition="Exists('$(TargetDir)$(ProjectName).pdb')" />
     <Message Text="Copied to dist/plugins." Importance="High" />
   </Target>
+  <!-- 0.12.0: the studio's ServerSync (libs-Tools), compiled in, never a private copy (rule 2 and rule 4): the version floor, the lock and the server-owned settings (BcSync.cs). -->
+  <ItemGroup>
+    <Compile Include="..\libs-Tools\ServerSync.cs" Link="ServerSync.cs" />
+  </ItemGroup>
   <!-- 0.11.0: the preloader patcher (patcher/), built beside the plugin into $(DistDir)/patchers. It is a separate DLL: BepInEx loads patchers before any plugin. -->
   <ItemGroup>
     <ProjectReference Include="patcher/BetterContinents.Compat.csproj" ReferenceOutputAssembly="false" AdditionalProperties="DistDir=$(DistDir)" />
@@ -149,5 +155,8 @@
     <EmbeddedResource Include="assets\BCAssets\Presets\Swirls.png" />
     <EmbeddedResource Include="assets\BCAssets\Presets\Vanillaish.BetterContinents" />
     <EmbeddedResource Include="assets\BCAssets\Presets\Vanillaish.png" />
+    <!-- 0.12.0, 9L (libs-Tools/IMPLEMENTATIONS/9L-LOCALIZATION.md): the built-in languages, embedded as BetterContinents.Translations.<Language>.json (BcLocalization.cs). English is the source;
+         the nine others are Translations/<Language>/bettercontinents.json. -->
+    <EmbeddedResource Include="Translations\**\bettercontinents.json" LogicalName="BetterContinents.Translations.$([System.String]::Copy('%(RecursiveDir)').Replace('\','').Replace('/','')).json" />
   </ItemGroup>
 </Project>

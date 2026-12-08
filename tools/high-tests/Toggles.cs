@@ -169,22 +169,22 @@ internal static partial class Program
   // they did once for each count.
   private static void DeepNorthLogTests()
   {
-    Section("Deep North weather: the transpilers say what they rewrote once for each count, however often Harmony runs them");
-    var patch = typeof(BC).GetNestedType("EnvManDeepNorthPatch", BindingFlags.NonPublic) ?? throw new InvalidOperationException("no EnvManDeepNorthPatch");
+    // 0.12.0: the transpilers are PoleCallSiteClaims' (PoleFixes.cs), run first; who is in force is said by PoleOwners, once per change, not by the transpilers.
+    Section("Deep North weather: the claims count what they took, however often Harmony runs them");
+    var patch = typeof(BC).Assembly.GetType("BetterContinents.PoleCallSiteClaims") ?? throw new InvalidOperationException("no PoleCallSiteClaims");
     int updateBefore = BC.DeepNorthWeather.UpdateEnvironmentCalls, biomeBefore = BC.DeepNorthWeather.GetBiomeCalls;
     try
     {
-      // The client's assembly only: DeepNorthWeather.Rewrite finds WorldGenerator.IsDeepnorth as the method itself, not by its name, so it knows the assembly this suite
+      // The client's assembly only: the claim finds WorldGenerator.IsDeepnorth as the method itself, not by its name, so it knows the assembly this suite
       // has loaded (the client's); the dedicated server's is a second assembly here, and the only one in the game that runs it.
       foreach (var (name, assembly) in GameAssemblies().Where(a => a.name == "client"))
-        foreach (var (method, transpiler) in new[] { ("UpdateEnvironment", "UpdateEnvironmentTranspiler"), ("GetBiome", "GetBiomeTranspiler") })
+        foreach (var method in new[] { "UpdateEnvironment", "GetBiome" })
         {
           var m = Method(assembly, "EnvMan", method);
           var before = Instructions(name, m);
-          var run = patch.GetMethod(transpiler, BindingFlags.NonPublic | BindingFlags.Static)!;
+          var run = patch.GetMethod(method, BindingFlags.NonPublic | BindingFlags.Static)!;
           int Calls() => method == "GetBiome" ? BC.DeepNorthWeather.GetBiomeCalls : BC.DeepNorthWeather.UpdateEnvironmentCalls;
           void Set(int n) { if (method == "GetBiome") BC.DeepNorthWeather.GetBiomeCalls = n; else BC.DeepNorthWeather.UpdateEnvironmentCalls = n; }
-          int Said(int mark) => CapturingLogHandler.Lines.Skip(mark).Count(l => l.Contains($"Deep North weather: EnvMan.{method} now asks"));
           List<CodeInstruction> Transpile() => ((IEnumerable<CodeInstruction>)run.Invoke(null, [before.Select(i => new CodeInstruction(i)).ToList()])!).ToList();
 
           Set(0);
@@ -193,12 +193,8 @@ internal static partial class Program
           Transpile();
           Transpile();
           Check(after.Count == before.Count + 2 && Calls() == 1,
-            $"{name} EnvMan.{method}: its one IsDeepnorth call is rewritten, and three runs of the transpiler leave the count at 1 (set, not added to: {Calls()})");
-          Check(Said(mark) == 1, $"{name} EnvMan.{method}: three runs of the transpiler say it once ({Said(mark)})");
-          Set(2);
-          mark = CapturingLogHandler.Lines.Count;
-          Transpile();
-          Check(Said(mark) == 1 && Calls() == 1, $"{name} EnvMan.{method}: a run that finds another count than the last says so again ({Said(mark)})");
+            $"{name} EnvMan.{method}: its one IsDeepnorth call is taken, and three runs of the transpiler leave the count at 1 (set, not added to: {Calls()})");
+          Check(!CapturingLogHandler.Lines.Skip(mark).Any(l => l.Contains("Deep North weather") || l.Contains("rewrote")), $"{name} EnvMan.{method}: the transpiler itself says nothing (PoleOwners says who is in force)");
         }
     }
     finally

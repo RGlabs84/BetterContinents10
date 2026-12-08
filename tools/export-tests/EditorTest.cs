@@ -49,7 +49,11 @@ internal static class EditorTest
 
   internal static string Py(params string[] args)
   {
-    var psi = new ProcessStartInfo("python3") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+    // Windows has no python3 on the PATH (the name there is a Store shortcut that fails): the launcher py -3 is the interpreter.
+    bool windows = OperatingSystem.IsWindows();
+    var psi = new ProcessStartInfo(windows ? "py" : "python3") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+    if (windows)
+      psi.ArgumentList.Add("-3");
     psi.ArgumentList.Add("-I");
     psi.ArgumentList.Add(Script());
     foreach (var a in args)

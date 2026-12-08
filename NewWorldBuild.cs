@@ -1,4 +1,4 @@
-// Added by Wubarrk on 2026-10-07 for 16k worlds (0.10.3).
+// Added by Wubarrk on 2026-10-07 for 16k worlds (0.10.3), and on 2026-12-07 for the studio's 9L localization (0.12.0).
 // SPDX-License-Identifier: MIT
 
 using System;
@@ -139,7 +139,6 @@ internal static class NewWorldBuild
 
   // The popup goes up when the work takes long enough to be seen.
   private const double PopupAfter = 0.25;
-  private const string PopupText = "Better Continents is preparing the world's maps.";
 
   private static IEnumerator Finish(Task<Made> task, Stopwatch clock, FejdStartup fejd, bool forceLocal, string name, string seed)
   {
@@ -148,7 +147,7 @@ internal static class NewWorldBuild
     {
       if (popup == null && clock.Elapsed.TotalSeconds >= PopupAfter && UnifiedPopup.IsAvailable())
       {
-        popup = new TaskPopup(Localization.instance.Localize("$menu_pleasewait"), PopupText, localizeText: false);
+        popup = new TaskPopup(Localization.instance.Localize("$menu_pleasewait"), BcText.L("bc_newworld_preparing"), localizeText: false);
         UnifiedPopup.Push(popup);
       }
       yield return null;

@@ -1,0 +1,245 @@
+{
+  "schema": 1,
+  "repo": "https://github.com/RGlabs84/BetterContinents10",
+  "plan": {
+    "new_in": [
+      {
+        "id": "join-gate",
+        "claim": "Update the server and every player together",
+        "visible": false,
+        "why": "a rule about who may join; its only picture is the game's own version-mismatch screen on a second client"
+      },
+      {
+        "id": "pole-snow-weather",
+        "claim": "snow paint and weather",
+        "visible": false,
+        "why": "who patches first is told by the log, and the run forced Clear weather, so no weather is in any picture"
+      },
+      {
+        "id": "calm-sea",
+        "claim": "the calm sea you feel",
+        "visible": false,
+        "why": "a stillness felt under a boat; a still picture cannot show it"
+      },
+      {
+        "id": "rings",
+        "claim": "the rings of your Better Continents world",
+        "visible": false,
+        "why": "four numbers (radius, centre, wobble, gap) held by Better Continents; the result is the hero map, which is the hero's one picture"
+      },
+      {
+        "id": "pole-shader-swap",
+        "claim": "the pole shader swap",
+        "visible": true
+      },
+      {
+        "id": "settings-sync",
+        "claim": "settings every player must share",
+        "visible": false,
+        "why": "a lock on values in Configuration Manager, another mod's window, and only on a joined client"
+      },
+      {
+        "id": "swap-server-owned",
+        "claim": "The pole shader swap is the server's now",
+        "visible": false,
+        "why": "a rule about who decides; the swap itself is the pole-shader-swap picture"
+      },
+      {
+        "id": "mod-api",
+        "claim": "an API to ask, so nobody has to copy",
+        "visible": false,
+        "why": "code a mod author reads (WorldApi and WorldRegionShader.API), not something drawn"
+      },
+      {
+        "id": "export-window",
+        "claim": "drag it by any empty part",
+        "visible": true
+      },
+      {
+        "id": "loading-plate",
+        "claim": "slim bar that fills in gold",
+        "visible": true
+      },
+      {
+        "id": "own-language",
+        "claim": "follows the game's language",
+        "visible": true
+      }
+    ],
+    "windows": [
+      {
+        "id": "new-world-box",
+        "claim": "Better Continents box of the New World screen"
+      },
+      {
+        "id": "debug-window",
+        "claim": "opens the settings window"
+      },
+      {
+        "id": "status-box",
+        "claim": "shows or hides a status box"
+      }
+    ],
+    "not_shown": [
+      {
+        "what": "the F7 window's Import an export tab and its Bake buildings tab",
+        "why": "the Import tab prints the export folder's path (a Windows user name) and the page shows the window once, on its first tab; the Bake tab was not asked for here"
+      }
+    ]
+  },
+  "shots": [
+    {
+      "file": "screenshots/01-whole-world-map.jpg",
+      "sha256": "489bac1ad84200b3d155c4b60ccd21519dac1fc4e8d1f375b95527e3d389629a",
+      "kind": "hero",
+      "covers": "hero",
+      "claim": "Better Continents",
+      "shows": "the whole large map of a hand-made 24,000 m Better Continents world: continents, snow at the top, lava at the bottom",
+      "mod_version": "0.12.0",
+      "game_version": "1.0.32",
+      "date": "2026-12-07",
+      "resolution": "1280x720",
+      "method": "autotest",
+      "rig": "tools/bc-shader-autotest/run-autotest.ps1",
+      "dll_sha256": "7144bf111dccf8f1ef82d707f9f12a028e919e8675e473319b7864037ac8505d",
+      "frame": {
+        "overlay": "none",
+        "names": "none",
+        "paths": "none"
+      }
+    },
+    {
+      "file": "screenshots/02-deep-north-border.jpg",
+      "sha256": "0be6061b5eb5571b8c1561f1c298259ea88a6ae79c1fcdac6a152330e0a26e0e",
+      "kind": "new-in",
+      "covers": "pole-shader-swap",
+      "shows": "from above at a border of the Deep North with the pole shader swap on: snow trees and ground on one side, plains on the other",
+      "mod_version": "0.12.0",
+      "game_version": "1.0.32",
+      "date": "2026-12-07",
+      "resolution": "1280x720",
+      "method": "autotest",
+      "rig": "tools/bc-shader-autotest/run-autotest.ps1",
+      "dll_sha256": "7144bf111dccf8f1ef82d707f9f12a028e919e8675e473319b7864037ac8505d",
+      "frame": {
+        "overlay": "none",
+        "names": "none",
+        "paths": "none"
+      }
+    },
+    {
+      "file": "screenshots/03-export-window.png",
+      "sha256": "43de4a428b68c5d56f52f76d4a5fdc7d93492a7aabb86568b32732051eb3c997",
+      "kind": "new-in",
+      "covers": "export-window",
+      "shows": "the F7 export, import and baking window on its Export this world tab, with the Close button and the footer line",
+      "mod_version": "0.12.0",
+      "game_version": "1.0.32",
+      "date": "2026-12-07",
+      "resolution": "1280x720",
+      "method": "autotest",
+      "rig": "tools/bc-shader-autotest/run-autotest.ps1",
+      "dll_sha256": "7144bf111dccf8f1ef82d707f9f12a028e919e8675e473319b7864037ac8505d",
+      "frame": {
+        "overlay": "none",
+        "names": "none",
+        "paths": "none"
+      }
+    },
+    {
+      "file": "screenshots/04-loading-plate.png",
+      "sha256": "a0f4eabbfd4e7b26537234b41cb3045d446135cc34ec2881189e5f2b4c728776",
+      "kind": "new-in",
+      "covers": "loading-plate",
+      "shows": "the restyled loading plate (a sample line at 42 percent) over a snowy scene, cropped to leave the status box out",
+      "mod_version": "0.12.0",
+      "game_version": "1.0.32",
+      "date": "2026-12-07",
+      "resolution": "1280x720",
+      "method": "autotest",
+      "rig": "tools/bc-shader-autotest/run-autotest.ps1",
+      "dll_sha256": "7144bf111dccf8f1ef82d707f9f12a028e919e8675e473319b7864037ac8505d",
+      "frame": {
+        "overlay": "none",
+        "names": "none",
+        "paths": "none"
+      }
+    },
+    {
+      "file": "screenshots/05-window-japanese.png",
+      "sha256": "c6bee886b9c4957aff497b23c28e0ccb58bba94f236f39870b922cb06d4ed1ac",
+      "kind": "new-in",
+      "covers": "own-language",
+      "shows": "the F7 window with the game's language set to Japanese: tabs, map list, encoding block and Close button all in Japanese",
+      "mod_version": "0.12.0",
+      "game_version": "1.0.32",
+      "date": "2026-12-07",
+      "resolution": "1280x720",
+      "method": "autotest",
+      "rig": "tools/bc-shader-autotest/run-autotest.ps1",
+      "dll_sha256": "7144bf111dccf8f1ef82d707f9f12a028e919e8675e473319b7864037ac8505d",
+      "frame": {
+        "overlay": "none",
+        "names": "none",
+        "paths": "none"
+      }
+    },
+    {
+      "file": "screenshots/06-new-world-box.png",
+      "sha256": "0124003849791b7a2f0d33e191faa659eb458cccd6e0cddb9bf15b046b05cfe8",
+      "kind": "window",
+      "covers": "new-world-box",
+      "shows": "the game's New World dialog with the Better Continents Preset drop-down (Disabled), cropped to leave the world list out",
+      "mod_version": "0.12.0",
+      "game_version": "1.0.32",
+      "date": "2026-12-07",
+      "resolution": "1280x720",
+      "method": "autotest",
+      "rig": "tools/bc-shader-autotest/run-autotest.ps1",
+      "dll_sha256": "7144bf111dccf8f1ef82d707f9f12a028e919e8675e473319b7864037ac8505d",
+      "frame": {
+        "overlay": "none",
+        "names": "none",
+        "paths": "none"
+      }
+    },
+    {
+      "file": "screenshots/07-debug-window.png",
+      "sha256": "a64e91880479776de5adc427c7581cd73638bdaf026c52c5a0a0ffb4f8278349",
+      "kind": "window",
+      "covers": "debug-window",
+      "shows": "the Debug Mode settings window (Alt+F8) with its bc buttons, and the red Debug Mode Enabled note",
+      "mod_version": "0.12.0",
+      "game_version": "1.0.32",
+      "date": "2026-12-07",
+      "resolution": "1280x720",
+      "method": "autotest",
+      "rig": "tools/bc-shader-autotest/run-autotest.ps1",
+      "dll_sha256": "7144bf111dccf8f1ef82d707f9f12a028e919e8675e473319b7864037ac8505d",
+      "frame": {
+        "overlay": "subject",
+        "names": "none",
+        "paths": "none"
+      }
+    },
+    {
+      "file": "screenshots/08-status-box.png",
+      "sha256": "cc1183dbfe8aa6e47cf16b5d23bd0b17700441fe0a404b59b17278c6dec975e0",
+      "kind": "window",
+      "covers": "status-box",
+      "shows": "the F9 status box while an export runs (Sampling heights 33 percent), cropped to leave the minimap and the player out",
+      "mod_version": "0.12.0",
+      "game_version": "1.0.32",
+      "date": "2026-12-07",
+      "resolution": "1280x720",
+      "method": "autotest",
+      "rig": "tools/bc-shader-autotest/run-autotest.ps1",
+      "dll_sha256": "7144bf111dccf8f1ef82d707f9f12a028e919e8675e473319b7864037ac8505d",
+      "frame": {
+        "overlay": "subject",
+        "names": "none",
+        "paths": "none"
+      }
+    }
+  ]
+}

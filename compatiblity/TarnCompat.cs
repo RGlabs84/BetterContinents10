@@ -1,4 +1,4 @@
-// Added by Wubarrk on 2026-10-13 for lakes and clearing (0.10.5), ported from Tarn by Raven Iron (Wubarrk and NomadicWar, contributed to Better Continents under the LGPL-2.1).
+// Added by Wubarrk on 2026-10-13 for lakes and clearing (0.10.5), ported from Tarn by Raven Iron (Wubarrk and NomadicWar, contributed to Better Continents under the LGPL-2.1), and on 2026-12-07 for the studio's 9L localization (0.12.0).
 
 using System;
 using BepInEx.Bootstrap;
@@ -50,7 +50,8 @@ public static class TarnCompat
   {
     if (!Installed || told || !settings.EnabledForThisWorld || !(settings.HasLakes || settings.HasClearing))
       return false;
-    if (!Show(Message))
+    // The screen has the message in the player's language; the log and the commands keep the English Message.
+    if (!Show(BcText.L("bc_msg_tarn_lakes_off")))
       return false;
     told = true;
     BetterContinents.Log(Message);

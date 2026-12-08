@@ -19,18 +19,25 @@ namespace UpgradeTests;
 
 internal static partial class Program
 {
-  const string JotunnDll = "/home/rohan/WubarrkCODING/WastesWorldLab/pkgs/Jotunn-2.30.2/plugins/Jotunn.dll";
+  // The real Jotunn: the Linux lab's 2.30.2 where that is, else the one the realms run, kept in libs-Tools (1.0/thirdparty/jotunn-2026-12-07: 2.30.3).
+  static readonly (string Path, string Version)[] JotunnDlls =
+  [
+    ("/home/rohan/WubarrkCODING/WastesWorldLab/pkgs/Jotunn-2.30.2/plugins/Jotunn.dll", "2.30.2"),
+    (Path.Combine(Libs, "1.0", "thirdparty", "jotunn-2026-12-07", "Jotunn-2.30.3.dll"), "2.30.3"),
+  ];
 
   [MethodImpl(MethodImplOptions.NoInlining)]
   static void JotunnChecks()
   {
-    Section("Jotunn 2.30.2 (the real assembly): Better Continents in its version list");
-    if (!File.Exists(JotunnDll))
+    var (JotunnDll, JotunnVersion) = JotunnDlls.FirstOrDefault(d => File.Exists(d.Path));
+    Section($"Jotunn {JotunnVersion ?? "(not found)"} (the real assembly): Better Continents in its version list");
+    if (JotunnDll == null)
     {
-      C(false, "NOT ASSESSED -> FAIL: the real Jotunn 2.30.2 is not at " + JotunnDll);
+      C(false, "NOT ASSESSED -> FAIL: no real Jotunn at " + string.Join(" or ", JotunnDlls.Select(d => d.Path)));
       return;
     }
-    var jotunn = System.Runtime.Loader.AssemblyLoadContext.Default.LoadFromAssemblyPath(JotunnDll);
+    Info("the real Jotunn under test: " + JotunnDll);
+    var jotunn = System.Runtime.Loader.AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.GetFullPath(JotunnDll));
     var module = jotunn.GetType("Jotunn.Utils.ModModule")!;
     var data = jotunn.GetType("Jotunn.Utils.ModuleVersionData")!;
     var compat = jotunn.GetType("Jotunn.Utils.ModCompatibility")!;
@@ -40,7 +47,7 @@ internal static partial class Program
     bool installed;
     try { installed = JotunnCompat.Install(jotunn, harmony); }
     catch (Exception e) { Info("Install threw " + e); installed = false; }
-    C(installed, "JotunnCompat resolves every member it needs in Jotunn 2.30.2 and patches ModCompatibility.GetEnforcableMods (" + JotunnCompat.State + ")");
+    C(installed, "JotunnCompat resolves every member it needs in this Jotunn and patches ModCompatibility.GetEnforcableMods (" + JotunnCompat.State + ")");
     if (!installed)
       return;
     try

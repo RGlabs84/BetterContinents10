@@ -1,4 +1,4 @@
-// Added by Wubarrk on 2026-09-24 for world export and import (0.9.0), and modified on 2026-10-06 for 16k worlds (0.10.3), and on 2026-10-07 for baked placements (0.10.4), and on 2026-10-26 for the BetterWorlds-complete export and the editor pack (0.10.7).
+// Added by Wubarrk on 2026-09-24 for world export and import (0.9.0), and modified on 2026-10-06 for 16k worlds (0.10.3), and on 2026-10-07 for baked placements (0.10.4), and on 2026-10-26 for the BetterWorlds-complete export and the editor pack (0.10.7), and on 2026-12-07 for the studio's Menus schema v2.1 and 9L localization (0.12.0).
 
 using System;
 using System.Collections.Generic;
@@ -19,6 +19,9 @@ namespace BetterContinents;
 // first, each made into a New World preset or loaded through the config) and Baking (bc_bake's buttons: ExportHud.Bake.cs).
 // The status box steps aside while the window is open, as the Eye's does.
 //
+// The window follows the studio's Menus schema v2.1 (BcWindows.cs has the rules and the input gate): it is dragged by any empty part, remembers where it was put, stays on
+// the screen, has a Close button and a footer, closes on Esc, shows its hints as tooltips at the pointer, and closes when one of the game's own menus comes up.
+//
 // It draws through Better Continents' UI registry. UI.Init's scene-change handler calls Register(), which re-adds the
 // callback and drops the styles, because that handler has just destroyed the textures they used. The HUD shows only in
 // a loaded world, on a machine with a graphics device, while the export HUD is on (LiveConfig.HudEnabled: [09
@@ -37,8 +40,8 @@ public static partial class ExportHud
   // Below Wubarrk's Eye's own status box (20, 20, 320 x 110), so both fit on screen at once.
   private const float BoxX = 20f, BoxY = 140f, BoxWidth = 340f, Pad = 8f;
   private const float WindowWidth = 560f, LabelWidth = 150f, ToggleWidth = 132f;
-  // The hover hint under the map list: three lines, so the window keeps its size while the pointer moves.
-  private const float HintHeight = 50f;
+  // Where the window opens until the player has put it somewhere: to the right of the status box.
+  private const float DefaultX = 380f, DefaultY = 60f;
 
   // DebugUtils' settings window (Alt+F8) is GUILayout.Window id hash(ModInfo.Name + "SettingsWindow"); ours differs.
   private static readonly int WindowId = PickWindowId();
@@ -47,7 +50,9 @@ public static partial class ExportHud
   private static bool statusVisible = true;
   private static bool windowVisible;
   private static int windowDrawnFrame = -10;
-  private static Rect windowRect = new(380f, 60f, WindowWidth, 0f);
+  private static Rect windowRect = new(DefaultX, DefaultY, WindowWidth, 0f);
+  // Rule 3: where the player left the window ([BetterContinents.Windows] Export Window X / Y; -1 = the default spot).
+  private static readonly BcWindows.Spot spot = new(() => ConfigExportWindowX, () => ConfigExportWindowY);
 
   // The window's working options: the configured defaults until the player changes them.
   private static WorldExport.Options? options;
@@ -67,7 +72,6 @@ public static partial class ExportHud
   private static bool canStart, showLast, showError, importRunning, importFailed;
   private static string? importResult;
   private static string blockedReason = "", startProblem = "", fieldInfo = "", notes = "", estimate = "";
-  private static string hint = "", hoverHint = "";
   private static List<string> lastSummary = [];
 
   // The Import tab's list of export folders, read when the tab opens, on Refresh, and after an export or an import.
@@ -79,6 +83,8 @@ public static partial class ExportHud
   // The window's body scrolls when it is taller than the screen allows; its height is the one measured last frame.
   private static Vector2 scroll;
   private static float bodyHeight, measuredBody;
+  // The rows outside the scroll view (title bar, world line, tabs, Close row, footer), measured from the last frame: what is left of the screen is the body's.
+  private static float chromeHeight = 150f, viewHeight;
 
   private static readonly List<(string Text, GUIStyle Style)> lines = [];
 
@@ -86,6 +92,9 @@ public static partial class ExportHud
   /// attacks. False from the first frame the window is not drawn (closed, the menu up, the HUD hidden or off, a new
   /// scene).</summary>
   internal static bool WindowShown => windowVisible && Time.frameCount - windowDrawnFrame <= 1;
+
+  /// <summary>Closes the window (Esc, or another Better Continents window opening).</summary>
+  internal static void Close() => SetWindow(false);
 
   /// <summary>UI.Init's scene-change handler: (re-)adds the HUD. The window starts closed in every scene.</summary>
   public static void Register()
@@ -143,9 +152,12 @@ public static partial class ExportHud
       windowVisible = false;
       return;
     }
-    // The game's menu, its "hide the HUD" (Ctrl+F3) and its cutscenes hide ours without closing anything.
+    // The game's menu, its "hide the HUD" (Ctrl+F3) and its cutscenes hide the status box, and close the window (rules 9 and 12: a window never sits under one of
+    // the game's own menus, and never keeps the cursor when the player is dead or the HUD is gone).
     var hud = Hud.instance;
     bool hidden = Menu.IsVisible() || (hud != null && !hud.IsVisible());
+    if (windowVisible && (hidden || BcWindows.VanillaMenuOpen() || PlayerGone()))
+      SetWindow(false);
     if (!hidden)
     {
       if (windowVisible)
@@ -154,6 +166,12 @@ public static partial class ExportHud
         DrawStatusBox();
     }
     HandleHotkeys();
+  }
+
+  private static bool PlayerGone()
+  {
+    var player = Player.m_localPlayer;
+    return player == null || player.IsDead();
   }
 
   // In a world this machine has joined or runs, with a screen: not the main menu, not while connecting, not headless.
@@ -213,6 +231,18 @@ public static partial class ExportHud
   {
     if (open == windowVisible)
       return;
+    // Rule 9: not under one of the game's own menus. Rule 12: not for a dead player.
+    if (open && (BcWindows.VanillaMenuOpen() || PlayerGone()))
+      return;
+    if (open)
+    {
+      // Rule 10: one Better Continents window at a time.
+      UI.CloseDebugMenu();
+      windowRect.height = 0f;
+      spot.Place(ref windowRect, DefaultX, DefaultY);
+    }
+    else
+      spot.Save(windowRect);
     windowVisible = open;
     shownView = null;
     exportRoot = null;
@@ -228,25 +258,26 @@ public static partial class ExportHud
   {
     var s = Styles.Get();
     lines.Clear();
-    lines.Add(($"{ModInfo.Name} {ModInfo.Version} export", s.Header));
+    lines.Add((BcText.L("bc_status_title", ModInfo.Name, ModInfo.Version), s.Header));
     lines.Add((WorldLine(), s.Text));
     lines.Add((StatusLine(), s.Text));
     if (WorldImport.IsRunning)
-      lines.Add(($"Importing: {WorldImport.Phase} {WorldImport.Progress:0}%", s.Text));
+      lines.Add((BcText.L("bc_status_importing", BcText.Shown(WorldImport.Phase), WorldImport.Progress.ToString("0")), s.Text));
+    // What the running change is called (BakeRunner.Running) and the export's own error text are English as the code made them; the same is true of the last export's summary.
     if (BakeRunner.Running is { } baking)
-      lines.Add(($"Baking: {baking}", s.Text));
+      lines.Add((BcText.L("bc_status_baking", baking), s.Text));
     if (WorldExport.LastExportDir != null)
-      lines.Add(($"Last: {WorldExport.LastExportDir}", s.Dim));
+      lines.Add((BcText.L("bc_status_last", WorldExport.LastExportDir), s.Dim));
     if (WorldExport.LastError != null)
-      lines.Add(($"Error: {WorldExport.LastError}", s.Error));
+      lines.Add((BcText.L("bc_status_error", BcText.Shown(WorldExport.LastError)), s.Error));
     if (!WorldExport.IsRunning && !WorldExport.CanExport(out var reason))
-      lines.Add(($"Cannot export: {reason}.", s.Dim));
+      lines.Add((BcText.L("bc_status_cannot_export", BcText.Shown(reason)), s.Dim));
     var player = Player.m_localPlayer;
     if (player != null)
     {
       int size = CurrentOptions.Size;
       var pixel = WorldExport.PixelOf(player.transform.position, size);
-      lines.Add(($"You: pixel {pixel.x},{pixel.y} @ {size}", s.Text));
+      lines.Add((BcText.L("bc_status_you", pixel.x, pixel.y, size), s.Text));
     }
     var keys = HotkeyHint();
     if (keys.Length > 0)
@@ -270,18 +301,19 @@ public static partial class ExportHud
   private static string WorldLine()
   {
     var world = ZNet.World;
-    return world == null ? "World: -" : $"World: {world.m_name} (seed {world.m_seedName})";
+    return world == null ? BcText.L("bc_status_world_none") : BcText.L("bc_status_world", world.m_name, world.m_seedName);
   }
 
+  // The phase is compared as the English the export sets ("Cancelled", "Failed"); it is translated only to be shown.
   private static string StatusLine()
   {
     if (WorldExport.IsRunning)
-      return $"Exporting: {WorldExport.Phase} {WorldExport.Progress:0}% (overall {WorldExport.Overall:0}%)";
+      return BcText.L("bc_status_exporting", BcText.Shown(WorldExport.Phase), WorldExport.Progress.ToString("0"), WorldExport.Overall.ToString("0"));
     return WorldExport.Phase switch
     {
-      "Cancelled" => "Status: Idle (the last export was cancelled)",
-      "Failed" => "Status: Idle (the last export failed)",
-      _ => "Status: Idle",
+      "Cancelled" => BcText.L("bc_status_idle_cancelled"),
+      "Failed" => BcText.L("bc_status_idle_failed"),
+      _ => BcText.L("bc_status_idle"),
     };
   }
 
@@ -291,10 +323,10 @@ public static partial class ExportHud
     var hud = Key(ConfigExportHudKey);
     var parts = new List<string>();
     if (window != KeyCode.None)
-      parts.Add($"{window}: export, import and baking window");
+      parts.Add(BcText.L("bc_status_hint_window", window));
     if (hud != KeyCode.None)
-      parts.Add($"{hud}: hide this box");
-    return string.Join(", ", parts);
+      parts.Add(BcText.L("bc_status_hint_hud", hud));
+    return string.Join(BcText.L("bc_status_hint_sep"), parts);
   }
 
   // ---- window --------------------------------------------------------------------------------------------------------
@@ -309,9 +341,13 @@ public static partial class ExportHud
       windowRect.height = 0f;
       shownView = (mode, tab);
     }
-    windowRect = GUILayout.Window(WindowId, windowRect, WindowFunction, $"{ModInfo.Name} {ModInfo.Version} - world export, import and baking", s.Window, GUILayout.Width(WindowWidth));
-    windowRect.x = Mathf.Clamp(windowRect.x, 0f, Mathf.Max(0f, Screen.width - windowRect.width));
-    windowRect.y = Mathf.Clamp(windowRect.y, 0f, Mathf.Max(0f, Screen.height - 60f));
+    // A GUILayout window only grows: after a change of resolution it is laid out again, so it is never taller than the screen (rule 5).
+    if (windowRect.height > Screen.height)
+      windowRect.height = 0f;
+    var before = windowRect;
+    windowRect = GUILayout.Window(WindowId, windowRect, WindowFunction, BcText.L("bc_win_title", ModInfo.Name, ModInfo.Version), s.Window, GUILayout.Width(WindowWidth));
+    // Rules 3 and 4: a drag is noted and written once the mouse button is up, and the whole window stays on the screen.
+    spot.After(before, ref windowRect);
     windowDrawnFrame = Time.frameCount;
   }
 
@@ -339,7 +375,8 @@ public static partial class ExportHud
         scroll = Vector2.zero;
       }
       bodyHeight = measuredBody;
-      hint = hoverHint;
+      if (viewHeight > 0f && windowRect.height > viewHeight)
+        chromeHeight = windowRect.height - viewHeight;
       if (tab == Tab.Import)
         RescanImportsIfNeeded();
       if (tab == Tab.Bake)
@@ -353,25 +390,26 @@ public static partial class ExportHud
     if (TryNumber(amountText, out var amount))
       o.HeightmapAmount = amount;
     else
-      problem = "the Heightmap Amount is not a number";
+      problem = BcText.L("bc_export_nan_amount");
     if (TryNumber(seaLevelText, out var seaLevel))
       o.SeaLevel = seaLevel;
     else
-      problem ??= "the Sea Level is not a number";
+      problem ??= BcText.L("bc_export_nan_sea");
     if (TryNumber(heatScaleText, out var heatScale))
       o.HeatScale = heatScale;
     else
-      problem ??= "the Heat Scale is not a number";
+      problem ??= BcText.L("bc_export_nan_heat");
     problem ??= EditorCapture(o);
-    problem ??= o.Validate();
+    // What Validate and CanExport say is English as the export makes it (the console says it too); it is translated to be shown.
+    problem ??= o.Validate() is { } invalid ? BcText.Shown(invalid) : null;
     bool can = WorldExport.CanExport(out var reason);
     canStart = can && problem == null;
-    startProblem = !can ? $"Cannot start: {reason}." : problem != null ? $"Cannot start: {problem}." : "";
+    startProblem = !can ? BcText.L("bc_export_cannot_start", BcText.Shown(reason)) : problem != null ? BcText.L("bc_export_cannot_start", problem) : "";
     fieldInfo = problem == null
-      ? $"Waterline at {Inv(WorldExportMath.WaterlineValue(o.HeightmapAmount, o.SeaLevel))}; heights from "
-        + $"{WorldExportMath.ValueToMetres(0f, o.HeightmapAmount, o.SeaLevel):0} m to {WorldExportMath.ValueToMetres(1f, o.HeightmapAmount, o.SeaLevel):0} m, "
-        + $"in steps of {(WorldExportMath.ValueToMetres(1f, o.HeightmapAmount, o.SeaLevel) - WorldExportMath.ValueToMetres(0f, o.HeightmapAmount, o.SeaLevel)) / 65535f:0.###} m"
-        + FineInfo(o)
+      ? BcText.L("bc_export_field_info", Inv(WorldExportMath.WaterlineValue(o.HeightmapAmount, o.SeaLevel)),
+        WorldExportMath.ValueToMetres(0f, o.HeightmapAmount, o.SeaLevel).ToString("0"), WorldExportMath.ValueToMetres(1f, o.HeightmapAmount, o.SeaLevel).ToString("0"),
+        ((WorldExportMath.ValueToMetres(1f, o.HeightmapAmount, o.SeaLevel) - WorldExportMath.ValueToMetres(0f, o.HeightmapAmount, o.SeaLevel)) / 65535f).ToString("0.###"),
+        FineInfo(o))
       : "";
     notes = Notes(o);
   }
@@ -380,20 +418,19 @@ public static partial class ExportHud
   {
     var list = new List<string>();
     if (o.Size >= 8192)
-      list.Add($"{o.Size} px: every player joining a world built from these maps downloads them{(o.Size >= 16384 ? " (over 100 MB at this size, and more for noisy maps)" : "")}.");
+      list.Add(BcText.L("bc_export_note_download", o.Size, o.Size >= 16384 ? BcText.L("bc_export_note_download_big") : ""));
     if (o.Size > 4096 && o.Preset)
       list.Add(o.Size > WorldExport.PresetMaxSize
-        ? $"The New World preset is not made at {o.Size} px: it takes about {PresetMemory(o) / 1024.0:0.#} GB more memory to make, many times what the export itself uses. Run bc_import on the folder (the Import tab, or in the main menu, where no world is loaded)."
-        : $"The New World preset needs about {PresetMemory(o) / 1024.0:0.#} GB while it is made; switch it off here and run bc_import in the main menu if memory is short.");
+        ? BcText.L("bc_export_note_preset_big", o.Size, (PresetMemory(o) / 1024.0).ToString("0.#"))
+        : BcText.L("bc_export_note_preset", (PresetMemory(o) / 1024.0).ToString("0.#")));
     if (o.AltBiomes && o.Size < 2048)
-      list.Add("Below 2048 px the alt-biome map is only approximate.");
+      list.Add(BcText.L("bc_export_note_altbiome"));
     if (o.Locations && LiveConfig.IsClient)
-      list.Add("On a client the location map holds only the locations the server shows on the map; 'bc_export server' exports the server's own world (admins).");
+      list.Add(BcText.L("bc_export_note_locations"));
     if (o.EdgeDropoff == false)
-      list.Add("Drop-off off also removes the world edge: no edge push, and the sea goes on for ever.");
+      list.Add(BcText.L("bc_export_note_dropoff"));
     if (o.Heightmap && (o.FineHeights == WorldExport.FineHeightsMode.Bits4 || o.FineHeights == WorldExport.FineHeightsMode.Bits8) && WorldExportMath.AutoFineBits(o.HeightmapAmount) == 0)
-      list.Add($"Fine heights add nothing worth their size at Heightmap Amount {Inv(o.HeightmapAmount)}: one step of heightmap.png is already "
-               + $"{WorldExportMath.LengthText(WorldExportMath.GreyStepMetres(o.HeightmapAmount))}. They help from a Heightmap Amount of about 5, where a step is more than 1.5 cm.");
+      list.Add(BcText.L("bc_export_note_fine", Inv(o.HeightmapAmount), WorldExportMath.LengthText(WorldExportMath.GreyStepMetres(o.HeightmapAmount))));
     return string.Join("\n", list);
   }
 
@@ -403,8 +440,8 @@ public static partial class ExportHud
   {
     int bits = o.FineBits;
     if (bits == 0)
-      return ".";
-    return $", refined to {WorldExportMath.LengthText(WorldExportMath.GreyStepMetres(o.HeightmapAmount) / (1 << bits))} by heightmap-fine.png.";
+      return BcText.L("bc_export_fine_end");
+    return BcText.L("bc_export_fine_refined", WorldExportMath.LengthText(WorldExportMath.GreyStepMetres(o.HeightmapAmount) / (1 << bits)));
   }
 
   // Pixels, a rough size per map before compression, the memory it holds, and a rough time. The times are guesses from
@@ -426,13 +463,12 @@ public static partial class ExportHud
     double preset = PresetMemory(o);
     // Measured on a dedicated server (8 workers): 12 s at 4096 px, 43 s at 8192, about 3 minutes at 16384; a game that is also
     // drawing the world takes longer.
-    var time = o.Size <= 2048 ? "well under a minute" : o.Size <= 4096 ? "under a minute" : o.Size <= 8192 ? "a minute or two"
-      : "a few minutes";
-    var text = $"{o.Size} x {o.Size} px = {mpx:0.#} million pixels a map. Before compression a 16-bit map is {2 * mpx:0} MB and a colour map "
-               + $"{3 * mpx:0} MB ({raw:0} MB for these maps; the PNGs are usually much smaller). About {memory:0} MB of memory while it runs";
+    var time = o.Size <= 2048 ? BcText.L("bc_export_time_1") : o.Size <= 4096 ? BcText.L("bc_export_time_2") : o.Size <= 8192 ? BcText.L("bc_export_time_3")
+      : BcText.L("bc_export_time_4");
+    var text = BcText.L("bc_export_estimate", o.Size, mpx.ToString("0.#"), (2 * mpx).ToString("0"), (3 * mpx).ToString("0"), raw.ToString("0"), memory.ToString("0"));
     if (o.Preset)
-      text += o.Size > WorldExport.PresetMaxSize ? ", and no preset (see below)" : $", {preset:0} MB while the preset is made";
-    return text + $"; {time} (a rough guess).";
+      text += o.Size > WorldExport.PresetMaxSize ? BcText.L("bc_export_estimate_nopreset") : BcText.L("bc_export_estimate_preset", preset.ToString("0"));
+    return text + BcText.L("bc_export_estimate_end", time);
   }
 
   private static double PresetMemory(WorldExport.Options o) => WorldExport.PresetMemoryMb(o.Size, o.Paint);
@@ -440,18 +476,14 @@ public static partial class ExportHud
   private static void Window(int id)
   {
     var s = Styles.Get();
-    GUILayout.BeginHorizontal();
     GUILayout.Label(WorldLine(), s.Text);
-    if (GUILayout.Button("Close", GUILayout.ExpandWidth(false)))
-      SetWindow(false);
-    GUILayout.EndHorizontal();
 
     GUILayout.BeginHorizontal();
-    if (GUILayout.Toggle(tab == Tab.Export, "Export this world", GUI.skin.button) && tab != Tab.Export)
+    if (GUILayout.Toggle(tab == Tab.Export, new GUIContent(BcText.L("bc_win_tab_export"), BcText.L("bc_win_tab_export_tip")), GUI.skin.button) && tab != Tab.Export)
       requestedTab = Tab.Export;
-    if (GUILayout.Toggle(tab == Tab.Import, "Import an export", GUI.skin.button) && tab != Tab.Import)
+    if (GUILayout.Toggle(tab == Tab.Import, new GUIContent(BcText.L("bc_win_tab_import"), BcText.L("bc_win_tab_import_tip")), GUI.skin.button) && tab != Tab.Import)
       requestedTab = Tab.Import;
-    if (GUILayout.Toggle(tab == Tab.Bake, "Bake buildings", GUI.skin.button) && tab != Tab.Bake)
+    if (GUILayout.Toggle(tab == Tab.Bake, new GUIContent(BcText.L("bc_win_tab_bake"), BcText.L("bc_win_tab_bake_tip")), GUI.skin.button) && tab != Tab.Bake)
       requestedTab = Tab.Bake;
     GUILayout.EndHorizontal();
 
@@ -461,10 +493,13 @@ public static partial class ExportHud
     // text onto more lines and grew taller, so the view grew to fit it next frame, the scrollbar went, the text
     // unwrapped, the view shrank, and the window jittered between the two layouts every frame (seen 2026-09-25
     // with the Last export section shown).
-    float cap = Mathf.Max(160f, Screen.height - windowRect.y - 110f);
+    // Rule 5: the window is never taller than the screen, wherever it stands (rule 4 moves it up when it grows past the bottom).
+    float cap = Mathf.Max(160f, Screen.height - chromeHeight);
     bool scrolls = bodyHeight > 0f && bodyHeight + 4f > cap;
     float h = bodyHeight > 0f ? Mathf.Min(bodyHeight + 4f, cap) : Mathf.Min(480f, cap);
     float bodyWidth = WindowWidth - s.Window.padding.horizontal - GUI.skin.verticalScrollbar.fixedWidth - 6f;
+    if (Event.current.type == EventType.Layout)
+      viewHeight = h;
     scroll = GUILayout.BeginScrollView(scroll, false, scrolls, GUIStyle.none, scrolls ? GUI.skin.verticalScrollbar : GUIStyle.none, GUILayout.Height(h));
     GUILayout.BeginVertical(GUILayout.Width(bodyWidth));
     if (tab == Tab.Import)
@@ -476,7 +511,7 @@ public static partial class ExportHud
       switch (mode)
       {
         case Mode.Blocked:
-          GUILayout.Label($"World export is off here: {blockedReason}.", s.Error);
+          GUILayout.Label(BcText.L("bc_export_off_here", BcText.Shown(blockedReason)), s.Error);
           break;
         case Mode.Running:
           DrawProgress(s);
@@ -492,10 +527,33 @@ public static partial class ExportHud
       measuredBody = GUILayoutUtility.GetLastRect().height;
     GUILayout.EndScrollView();
 
+    // Rule 6: a Close button at the bottom, and a footer that says how else it closes and that it moves.
+    GUILayout.Space(4f);
+    GUILayout.BeginHorizontal();
+    GUILayout.FlexibleSpace();
+    if (GUILayout.Button(new GUIContent(BcText.L("bc_win_close"), BcText.L("bc_win_close_tip")), GUILayout.MinWidth(140f), GUILayout.ExpandWidth(false)))
+      SetWindow(false);
+    GUILayout.EndHorizontal();
+    GUILayout.BeginHorizontal();
+    GUILayout.FlexibleSpace();
+    GUILayout.Label(FooterText(), s.Footer, GUILayout.MaxWidth(WindowWidth - s.Window.padding.horizontal), GUILayout.ExpandWidth(false));
+    GUILayout.FlexibleSpace();
+    GUILayout.EndHorizontal();
+
+    // Rule 7: the hint of whatever is under the pointer, at the pointer. Last, because GUI.tooltip is filled by the controls above as they draw.
+    BcWindows.Tooltip(new Rect(0f, 0f, windowRect.width, windowRect.height), s.Tip);
+
     // A click on the window's background takes the keyboard from its text fields, so the hotkeys work again.
     if (Event.current.type == EventType.MouseDown)
       GUI.FocusControl(null);
-    GUI.DragWindow(new Rect(0f, 0f, 10000f, 20f));
+    // Rule 2: LAST, over the whole window. Every control above has taken its own click, so a press on any empty part (title, labels, gaps) drags the window.
+    GUI.DragWindow(new Rect(0f, 0f, 10000f, 10000f));
+  }
+
+  private static string FooterText()
+  {
+    var key = Key(ConfigExportWindowKey);
+    return key != KeyCode.None ? BcText.L("bc_win_footer_key", key) : BcText.L("bc_win_footer");
   }
 
   // ---- export tab ----------------------------------------------------------------------------------------------------
@@ -503,42 +561,26 @@ public static partial class ExportHud
   private static void DrawOptions(Styles s)
   {
     var o = CurrentOptions;
-    GUILayout.Label("Maps (point at one for what it holds and costs)", s.Header);
-    o.Heightmap = MapToggle(o.Heightmap, "Heightmap", "how high the ground is (16-bit)",
-      "heightmap.png: the ground height of every pixel, 16-bit grey, encoded for the Heightmap Amount and Sea Level below.", s);
-    o.Biomes = MapToggle(o.Biomes, "Biomes", "which biome is where",
-      "biomemap.png and biomemap.txt: the biome of every pixel, in Better Continents' biome colours.", s);
-    o.Locations = MapToggle(o.Locations, "Locations", "one dot per location",
-      "locationmap.png and .txt: the start temple, bosses, traders and dungeons, one pixel each. Complete only on the machine that runs the world.", s);
-    o.Forest = MapToggle(o.Forest, "Forest", "how dense the forest is (16-bit)",
-      "forestmap.png: the forest density, added to the game's own (or exact, below), so trees stand where they stood.", s);
-    o.Heat = MapToggle(o.Heat, "Heat", "the Ashlands heat (16-bit)",
-      "heatmap.png: the Ashlands heat along the south, read back with the Heat Scale below. It decides where the Ashlands' weather and lava damage are.", s);
-    o.Cold = MapToggle(o.Cold, "Cold", "where the Deep North is (16-bit)",
-      "coldmap.png: the Deep North along the north, read back with Coldmap Scale 10. It decides the Deep North's weather, snow and calm sea. A world's own cold map is copied instead (with Sources).", s);
-    o.AltBiomes = MapToggle(o.AltBiomes, "Alt biomes", "Dark Meadows, Wolf Mountain... as placed",
-      "altbiomemap.png and .txt: every alt biome exactly where the game put it; the new world plants these and no random ones.", s);
-    o.Lava = MapToggle(o.Lava, "Lava", "where Ashlands lava is (8-bit)",
-      "lavamap.png: the lava of the Ashlands, so it stays with the terrain whatever seed the new world has.", s);
-    o.Moss = MapToggle(o.Moss, "Moss", "the Mistlands ground cover (8-bit)",
-      "mossmap.png: the Mistlands ground cover, so it stays with the terrain whatever seed the new world has.", s);
-    o.Paint = MapToggle(o.Paint, "Paint", "the ground paint of every biome (costs space)",
-      $"paintmap.png: the ground paint (snow depth and the like) of every pixel. It costs 3 bytes a pixel ({3.0 * o.Size * o.Size / 1e6:0} MB at this size "
-      + "before compression) in the folder, in the preset and in every world made from it, which every joining player downloads, and it keeps the old "
-      + "paint where you later change the heights. With the same seed and unedited heights the game paints the ground the same without it.", s);
-    o.Sources = MapToggle(o.Sources, "Sources", "this world's own Better Continents maps",
-      "sources/: the maps this Better Continents world was made from, as its settings keep them. Its ground colour, vegetation and spawn maps also go into the folder, so the new world keeps them.", s);
-    o.Preset = MapToggle(o.Preset, "New World preset", "pick the export in New World at once",
-      "When the maps are written, the preset \"<world> <time>\" is made from the folder (a few seconds). It is not selected: pick it in the New World screen's Better Continents box. After editing the PNGs, the Import tab makes it again.", s);
-    GUILayout.Label(hint.Length > 0 ? hint : "Point at a map to read what it holds.", s.Dim, GUILayout.Height(HintHeight));
-    if (Event.current.type == EventType.Repaint)
-      hoverHint = GUI.tooltip ?? "";
+    GUILayout.Label(BcText.L("bc_export_maps_header"), s.Header);
+    o.Heightmap = MapToggle(o.Heightmap, BcText.L("bc_export_map_heightmap"), BcText.L("bc_export_map_heightmap_what"), BcText.L("bc_export_map_heightmap_tip"), s);
+    o.Biomes = MapToggle(o.Biomes, BcText.L("bc_export_map_biomes"), BcText.L("bc_export_map_biomes_what"), BcText.L("bc_export_map_biomes_tip"), s);
+    o.Locations = MapToggle(o.Locations, BcText.L("bc_export_map_locations"), BcText.L("bc_export_map_locations_what"), BcText.L("bc_export_map_locations_tip"), s);
+    o.Forest = MapToggle(o.Forest, BcText.L("bc_export_map_forest"), BcText.L("bc_export_map_forest_what"), BcText.L("bc_export_map_forest_tip"), s);
+    o.Heat = MapToggle(o.Heat, BcText.L("bc_export_map_heat"), BcText.L("bc_export_map_heat_what"), BcText.L("bc_export_map_heat_tip"), s);
+    o.Cold = MapToggle(o.Cold, BcText.L("bc_export_map_cold"), BcText.L("bc_export_map_cold_what"), BcText.L("bc_export_map_cold_tip"), s);
+    o.AltBiomes = MapToggle(o.AltBiomes, BcText.L("bc_export_map_altbiomes"), BcText.L("bc_export_map_altbiomes_what"), BcText.L("bc_export_map_altbiomes_tip"), s);
+    o.Lava = MapToggle(o.Lava, BcText.L("bc_export_map_lava"), BcText.L("bc_export_map_lava_what"), BcText.L("bc_export_map_lava_tip"), s);
+    o.Moss = MapToggle(o.Moss, BcText.L("bc_export_map_moss"), BcText.L("bc_export_map_moss_what"), BcText.L("bc_export_map_moss_tip"), s);
+    o.Paint = MapToggle(o.Paint, BcText.L("bc_export_map_paint"), BcText.L("bc_export_map_paint_what"),
+      BcText.L("bc_export_map_paint_tip", (3.0 * o.Size * o.Size / 1e6).ToString("0")), s);
+    o.Sources = MapToggle(o.Sources, BcText.L("bc_export_map_sources"), BcText.L("bc_export_map_sources_what"), BcText.L("bc_export_map_sources_tip"), s);
+    o.Preset = MapToggle(o.Preset, BcText.L("bc_export_map_preset"), BcText.L("bc_export_map_preset_what"), BcText.L("bc_export_map_preset_tip"), s);
 
-    GUILayout.Label("Encoding", s.Header);
+    GUILayout.Label(BcText.L("bc_export_encoding_header"), s.Header);
     GUILayout.BeginHorizontal();
     if (o.Size > WorldExport.SizeLimit)
       o.Size = WorldExport.SizeLimit;
-    GUILayout.Label($"Size: {o.Size} px", s.Text, GUILayout.Width(LabelWidth));
+    GUILayout.Label(BcText.L("bc_export_size", o.Size), s.Text, GUILayout.Width(LabelWidth));
     foreach (var size in Sizes)
     {
       if (size > WorldExport.SizeLimit)
@@ -548,34 +590,33 @@ public static partial class ExportHud
     }
     GUILayout.FlexibleSpace();
     GUILayout.EndHorizontal();
-    amountText = Field("Heightmap Amount", amountText, s);
-    seaLevelText = Field("Sea Level", seaLevelText, s);
-    heatScaleText = Field("Heat Scale", heatScaleText, s);
+    amountText = Field(BcText.L("bc_export_field_amount"), amountText, s);
+    seaLevelText = Field(BcText.L("bc_export_field_sea"), seaLevelText, s);
+    heatScaleText = Field(BcText.L("bc_export_field_heat"), heatScaleText, s);
     if (fieldInfo.Length > 0)
       GUILayout.Label(fieldInfo, s.Dim);
     GUILayout.BeginHorizontal();
-    GUILayout.Label("Fine heights:", s.Text, GUILayout.Width(LabelWidth));
-    if (Radio(o.FineHeights == WorldExport.FineHeightsMode.Auto, "auto"))
+    GUILayout.Label(BcText.L("bc_export_fine_label"), s.Text, GUILayout.Width(LabelWidth));
+    if (Radio(o.FineHeights == WorldExport.FineHeightsMode.Auto, BcText.L("bc_export_fine_auto")))
       o.FineHeights = WorldExport.FineHeightsMode.Auto;
-    if (Radio(o.FineHeights == WorldExport.FineHeightsMode.Off, "off"))
+    if (Radio(o.FineHeights == WorldExport.FineHeightsMode.Off, BcText.L("bc_export_fine_off")))
       o.FineHeights = WorldExport.FineHeightsMode.Off;
-    if (Radio(o.FineHeights == WorldExport.FineHeightsMode.Bits4, "4 bits"))
+    if (Radio(o.FineHeights == WorldExport.FineHeightsMode.Bits4, BcText.L("bc_export_fine_4")))
       o.FineHeights = WorldExport.FineHeightsMode.Bits4;
-    if (Radio(o.FineHeights == WorldExport.FineHeightsMode.Bits8, "8 bits"))
+    if (Radio(o.FineHeights == WorldExport.FineHeightsMode.Bits8, BcText.L("bc_export_fine_8")))
       o.FineHeights = WorldExport.FineHeightsMode.Bits8;
     GUILayout.FlexibleSpace();
     GUILayout.EndHorizontal();
-    GUILayout.Label("heightmap-fine.png: more bits of height beside heightmap.png. Auto makes it, with 4 bits, where a step of the heightmap is above 1.5 cm "
-                    + "(from a Heightmap Amount of about 5).", s.Dim);
-    o.ZoneBlend = GUILayout.Toggle(o.ZoneBlend, "Heights as the game builds terrain (zone-corner biome blend)");
-    o.ForestExact = GUILayout.Toggle(o.ForestExact, "Exact forest (Forestmap Multiply 1 / Add 1; harder to paint)");
+    GUILayout.Label(BcText.L("bc_export_fine_note"), s.Dim);
+    o.ZoneBlend = GUILayout.Toggle(o.ZoneBlend, BcText.L("bc_export_zone_blend"));
+    o.ForestExact = GUILayout.Toggle(o.ForestExact, BcText.L("bc_export_forest_exact"));
     GUILayout.BeginHorizontal();
-    GUILayout.Label("Map edge drop-off:", s.Text, GUILayout.Width(LabelWidth));
-    if (Radio(o.EdgeDropoff == null, "as the world"))
+    GUILayout.Label(BcText.L("bc_export_dropoff_label"), s.Text, GUILayout.Width(LabelWidth));
+    if (Radio(o.EdgeDropoff == null, BcText.L("bc_export_dropoff_world")))
       o.EdgeDropoff = null;
-    if (Radio(o.EdgeDropoff == true, "on"))
+    if (Radio(o.EdgeDropoff == true, BcText.L("bc_export_dropoff_on")))
       o.EdgeDropoff = true;
-    if (Radio(o.EdgeDropoff == false, "off"))
+    if (Radio(o.EdgeDropoff == false, BcText.L("bc_export_dropoff_off")))
       o.EdgeDropoff = false;
     GUILayout.FlexibleSpace();
     GUILayout.EndHorizontal();
@@ -588,22 +629,23 @@ public static partial class ExportHud
     GUILayout.BeginHorizontal();
     bool enabled = GUI.enabled;
     GUI.enabled = enabled && canStart;
-    if (GUILayout.Button("Start export"))
+    if (GUILayout.Button(new GUIContent(BcText.L("bc_export_start"), BcText.L("bc_export_start_tip"))))
       StartExport();
     GUI.enabled = enabled;
-    if (GUILayout.Button("Defaults", GUILayout.ExpandWidth(false)))
+    if (GUILayout.Button(new GUIContent(BcText.L("bc_export_defaults"), BcText.L("bc_export_defaults_tip")), GUILayout.ExpandWidth(false)))
       options = NewOptions();
     GUILayout.EndHorizontal();
     if (startProblem.Length > 0)
       GUILayout.Label(startProblem, s.Error);
-    GUILayout.Label($"Into {ExportRoot()}", s.Dim);
+    GUILayout.Label(BcText.L("bc_export_into", ExportRoot()), s.Dim);
   }
 
-  // A map's switch, its one-line description, and the longer text shown when the pointer is on either.
+  // A map's switch, its one-line description, and the longer text shown when the pointer is on either. The switch is as wide as its words need (at least ToggleWidth), so a
+  // long translation is not cut.
   private static bool MapToggle(bool on, string label, string what, string tip, Styles s)
   {
     GUILayout.BeginHorizontal();
-    on = GUILayout.Toggle(on, new GUIContent(label, tip), GUILayout.Width(ToggleWidth));
+    on = GUILayout.Toggle(on, new GUIContent(label, tip), GUILayout.MinWidth(ToggleWidth), GUILayout.ExpandWidth(false));
     GUILayout.Label(new GUIContent(what, tip), s.Dim);
     GUILayout.EndHorizontal();
     return on;
@@ -611,13 +653,13 @@ public static partial class ExportHud
 
   private static void DrawProgress(Styles s)
   {
-    GUILayout.Label($"Exporting: {WorldExport.Phase} {WorldExport.Progress:0}%", s.Text);
+    GUILayout.Label(BcText.L("bc_export_running", BcText.Shown(WorldExport.Phase), WorldExport.Progress.ToString("0")), s.Text);
     Bar(WorldExport.Progress, s);
-    GUILayout.Label($"Overall {WorldExport.Overall:0}%", s.Text);
+    GUILayout.Label(BcText.L("bc_export_overall", WorldExport.Overall.ToString("0")), s.Text);
     Bar(WorldExport.Overall, s);
     bool enabled = GUI.enabled;
     GUI.enabled = enabled && WorldExport.Phase != "Cancelling";
-    if (GUILayout.Button("Cancel"))
+    if (GUILayout.Button(BcText.L("bc_win_cancel")))
       WorldExportCommands.CancelExport(ConsolePrint);
     GUI.enabled = enabled;
   }
@@ -628,20 +670,21 @@ public static partial class ExportHud
     if (showLast)
     {
       GUILayout.Space(4f);
-      GUILayout.Label("Last export", s.Header);
+      GUILayout.Label(BcText.L("bc_export_last_header"), s.Header);
       GUILayout.Label(WorldExport.LastExportDir ?? "", s.Dim);
+      // The summary lines are copied from the export's record as it was written (English): they are text on a file, and "WARNING" is how they are told apart.
       foreach (var line in lastSummary)
         GUILayout.Label(line, line.StartsWith("WARNING") ? s.Error : s.Text);
       GUILayout.BeginHorizontal();
-      if (GUILayout.Button("Copy the folder path", GUILayout.ExpandWidth(false)))
+      if (GUILayout.Button(BcText.L("bc_win_copy_path"), GUILayout.ExpandWidth(false)))
         GUIUtility.systemCopyBuffer = WorldExport.LastExportDir ?? "";
-      if (GUILayout.Button("Open the folder", GUILayout.ExpandWidth(false)))
+      if (GUILayout.Button(BcText.L("bc_win_open_folder"), GUILayout.ExpandWidth(false)))
         OpenFolder(WorldExport.LastExportDir);
       GUILayout.FlexibleSpace();
       GUILayout.EndHorizontal();
     }
     if (showError)
-      GUILayout.Label($"Error: {WorldExport.LastError}", s.Error);
+      GUILayout.Label(BcText.L("bc_status_error", BcText.Shown(WorldExport.LastError)), s.Error);
   }
 
   private static void StartExport()
@@ -677,54 +720,68 @@ public static partial class ExportHud
 
   private static void DrawImport(Styles s)
   {
-    GUILayout.Label("Make a world from an export", s.Header);
-    GUILayout.Label("Pick an export and press Make preset: it is built from the PNGs as they are now and selected in the New World "
-                    + "screen, so Start, New World and Create make the world. Use as config instead makes every new world read the "
-                    + "folder's PNGs as they are when it is created, for when you keep editing them.", s.Dim);
+    GUILayout.Label(BcText.L("bc_import_header"), s.Header);
+    GUILayout.Label(BcText.L("bc_import_intro"), s.Dim);
     GUILayout.Space(4f);
     if (importList.Count == 0)
-      GUILayout.Label($"No exports yet in {SafeRoot()}. Export this world in the other tab first.", s.Text);
+      GUILayout.Label(BcText.L("bc_import_none", SafeRoot()), s.Text);
     for (int i = 0; i < importList.Count; i++)
     {
-      if (Radio(i == importSelected, importList[i].Label, expand: true))
+      if (Radio(i == importSelected, FolderLabel(importList[i]), expand: true))
         importSelected = i;
     }
     var f = importSelected >= 0 && importSelected < importList.Count ? importList[importSelected] : null;
     if (f != null)
     {
       GUILayout.Label(f.Path, s.Dim);
-      GUILayout.Label($"Preset name: \"{f.PresetName}\"{(f.PresetExists ? " (made already; Make preset makes it again)" : "")}", s.Dim);
+      GUILayout.Label(BcText.L("bc_import_preset_name", f.PresetName, f.PresetExists ? BcText.L("bc_import_preset_made") : ""), s.Dim);
     }
     bool busy = f == null || importRunning || (WorldExport.IsRunning && WorldExport.RunningDir == f.Path);
     GUILayout.BeginHorizontal();
     bool enabled = GUI.enabled;
     GUI.enabled = enabled && !busy;
-    if (GUILayout.Button("Make preset") && f != null)
+    if (GUILayout.Button(BcText.L("bc_import_make_preset")) && f != null)
       WorldImport.Start(f.Path, WorldImport.Mode.Preset, ConsolePrint);
-    if (GUILayout.Button("Use as config") && f != null)
+    if (GUILayout.Button(BcText.L("bc_import_use_config")) && f != null)
       WorldImport.Start(f.Path, WorldImport.Mode.Config, ConsolePrint);
     GUI.enabled = enabled;
-    if (GUILayout.Button("Refresh", GUILayout.ExpandWidth(false)))
+    if (GUILayout.Button(BcText.L("bc_import_refresh"), GUILayout.ExpandWidth(false)))
       importRescan = true;
     GUILayout.EndHorizontal();
     GUILayout.BeginHorizontal();
     GUI.enabled = enabled && f != null;
-    if (GUILayout.Button("Open the folder", GUILayout.ExpandWidth(false)))
+    if (GUILayout.Button(BcText.L("bc_win_open_folder"), GUILayout.ExpandWidth(false)))
       OpenFolder(f?.Path);
-    if (GUILayout.Button("Copy the folder path", GUILayout.ExpandWidth(false)))
+    if (GUILayout.Button(BcText.L("bc_win_copy_path"), GUILayout.ExpandWidth(false)))
       GUIUtility.systemCopyBuffer = f?.Path ?? "";
     GUI.enabled = enabled;
     GUILayout.FlexibleSpace();
     GUILayout.EndHorizontal();
     if (importRunning)
     {
-      GUILayout.Label($"{WorldImport.Phase} {WorldImport.Progress:0}%", s.Text);
+      GUILayout.Label(BcText.L("bc_import_running", BcText.Shown(WorldImport.Phase), WorldImport.Progress.ToString("0")), s.Text);
       Bar(WorldImport.Progress, s);
     }
+    // What the last import came to is the text it recorded (English, as it was written to the console).
     else if (importResult != null)
       GUILayout.Label(importResult, importFailed ? s.Error : s.Text);
-    GUILayout.Label("The console's 'bc_import' does the same, also in the main menu ('bc_import help').", s.Dim);
+    GUILayout.Label(BcText.L("bc_import_console_note"), s.Dim);
     DrawEditorReturn(s);
+  }
+
+  // An export folder's line in the Import tab's list: ExportFolder.Label (which the console and the tests read) in the player's language.
+  private static string FolderLabel(ExportFolder f)
+  {
+    var sb = new System.Text.StringBuilder();
+    sb.Append(f.World.Length > 0 ? f.World : Path.GetFileName(f.Path));
+    sb.Append("  ").Append(f.Time.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture));
+    if (f.Size > 0)
+      sb.Append("  ").Append(BcText.L("bc_import_label_px", f.Size.ToString(CultureInfo.InvariantCulture)));
+    if (!f.Finished)
+      sb.Append("  ").Append(BcText.L("bc_import_label_unfinished"));
+    if (f.PresetExists)
+      sb.Append("  ").Append(BcText.L("bc_import_label_preset"));
+    return sb.ToString();
   }
 
   private static string SafeRoot()
@@ -783,7 +840,7 @@ public static partial class ExportHud
       }
       catch (System.Exception e)
       {
-        exportRoot = $"(unknown: {e.Message})";
+        exportRoot = BcText.L("bc_export_root_unknown", e.Message);
       }
     }
     return exportRoot;
@@ -841,7 +898,7 @@ public static partial class ExportHud
   {
     private static Styles? current;
 
-    public readonly GUIStyle Box, Window, Header, Text, Dim, Error;
+    public readonly GUIStyle Box, Window, Header, Text, Dim, Error, Footer, Tip;
     public readonly Texture2D BarBack, BarFill;
 
     public static Styles Get() => current ??= new Styles();
@@ -855,52 +912,23 @@ public static partial class ExportHud
       // Like the Eye's: a dark translucent box with gold headings. No alignment is set anywhere: UI.cs notes that
       // assigning one fails on this game's IMGUI.
       Box = new GUIStyle(GUI.skin.box) { normal = { background = UI.CreateFillTexture(new Color(0f, 0f, 0f, 0.8f)) } };
-      var windowBack = UI.CreateFillTexture(new Color(0.06f, 0.06f, 0.06f, 0.94f));
-      Window = new GUIStyle(GUI.skin.window);
-      Window.normal.background = windowBack;
-      Window.onNormal.background = windowBack;
-      Window.normal.textColor = gold;
-      Window.onNormal.textColor = gold;
+      // The frame is the one every Better Continents window has (BcWindows.WindowStyle).
+      Window = BcWindows.WindowStyle();
       Header = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, wordWrap = true, normal = { textColor = gold } };
       Text = new GUIStyle(GUI.skin.label) { wordWrap = true, normal = { textColor = text } };
       Dim = new GUIStyle(GUI.skin.label) { wordWrap = true, normal = { textColor = new Color(0.66f, 0.66f, 0.66f) } };
       Error = new GUIStyle(GUI.skin.label) { wordWrap = true, normal = { textColor = new Color(1f, 0.5f, 0.45f) } };
+      // Rule 6's footer: small and muted, wrapped so a long translation is not cut. Rule 7's tooltip: light text on its own opaque dark backing, so it reads over
+      // the window and over a bright scene alike.
+      Footer = new GUIStyle(GUI.skin.label) { wordWrap = true, fontSize = 11, normal = { textColor = new Color(0.6f, 0.58f, 0.52f) } };
+      Tip = new GUIStyle(GUI.skin.label)
+      {
+        wordWrap = true,
+        padding = new RectOffset(9, 9, 7, 7),
+        normal = { background = UI.CreateFillTexture(new Color(0.10f, 0.08f, 0.05f, 0.97f)), textColor = new Color(0.92f, 0.87f, 0.74f) },
+      };
       BarBack = UI.CreateFillTexture(new Color(0.2f, 0.2f, 0.2f, 1f));
       BarFill = UI.CreateFillTexture(gold);
-    }
-  }
-
-  // While the window is on screen the game must behave as it does for its own inventory: a free cursor, no mouse look,
-  // no attack on a click, and no hotbar or interact keys (the window's number fields take digits, and 1-8 are the
-  // hotbar). The game locks the cursor again every frame (GameCamera.UpdateMouseCapture, from its LateUpdate), gates
-  // look and attacks with PlayerController.InInventoryEtc and the rest with Player.TakeInput, so all three follow
-  // WindowShown. The capture is skipped rather than undone afterwards, so the cursor is not hidden and shown again
-  // every frame. Walking still works, as it does with the inventory open.
-  [HarmonyPatch]
-  private static class InputPatches
-  {
-    [HarmonyPrefix, HarmonyPatch(typeof(GameCamera), nameof(GameCamera.UpdateMouseCapture))]
-    private static bool UpdateMouseCapturePrefix()
-    {
-      if (!WindowShown)
-        return true;
-      ZCursor.LockState = CursorLockMode.None;
-      ZCursor.Show();
-      return false;
-    }
-
-    [HarmonyPostfix, HarmonyPatch(typeof(PlayerController), nameof(PlayerController.InInventoryEtc))]
-    private static void InInventoryEtcPostfix(ref bool __result)
-    {
-      if (WindowShown)
-        __result = true;
-    }
-
-    [HarmonyPostfix, HarmonyPatch(typeof(Player), nameof(Player.TakeInput))]
-    private static void TakeInputPostfix(ref bool __result)
-    {
-      if (WindowShown)
-        __result = false;
     }
   }
 }

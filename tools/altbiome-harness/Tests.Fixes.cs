@@ -242,8 +242,10 @@ internal static partial class Tests
       Check(rewritten[k - 1].LoadsField(fz) && rewritten[k - 2].opcode == local && rewritten[k - 3].LoadsField(fy) && rewritten[k - 4].opcode == local
             && rewritten[k - 5].LoadsField(fx) && rewritten[k - 6].opcode == local,
         $"EnvMan.{name}: the new sequence is ldloc; ldfld x; ldloc; ldfld y; ldloc; ldfld z; call (same local)");
-      Check(rewritten.Count(i => i.Calls(ashlands)) == 1 && rewritten.Take(ai + 1).Select(i => (i.opcode, i.operand)).SequenceEqual(original.Take(ai + 1).Select(i => (i.opcode, i.operand))),
-        $"EnvMan.{name}: nothing before the IsDeepnorth call changes");
+      // 0.12.0: the IsAshlands call is Better Continents' too (PoleFixes.WeatherIsAshlands, same arguments); nothing else before the IsDeepnorth call changes.
+      var weatherAshlands = AccessTools.Method(typeof(BetterContinents.PoleFixes), nameof(BetterContinents.PoleFixes.WeatherIsAshlands));
+      Check(rewritten.Count(i => i.Calls(ashlands)) == 0 && rewritten[ai].Calls(weatherAshlands) && rewritten.Take(ai).Select(i => (i.opcode, i.operand)).SequenceEqual(original.Take(ai).Select(i => (i.opcode, i.operand))),
+        $"EnvMan.{name}: the IsAshlands call asks PoleFixes.WeatherIsAshlands with the same arguments, and nothing before it changes");
     }
   }
 

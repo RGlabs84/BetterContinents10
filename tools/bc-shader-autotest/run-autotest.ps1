@@ -1,7 +1,7 @@
 # Added by Wubarrk on 2026-12-06 for the in-game test of the pole shader swap by region (0.11.2).
 # SPDX-License-Identifier: MIT
 #
-# run-autotest.ps1 -Maps FOLDER -Points "name,x,z,deep|ash|none;..." [-Cfg FILE] [-Api d3d11|d3d12|vulkan] [-Only LETTERS] [-Timeout SEC] [-DistDir dist-0112] [-Keep] [-Dry]
+# run-autotest.ps1 -Maps FOLDER -Points "name,x,z,deep|ash|none;..." [-Cfg FILE] [-Api d3d11|d3d12|vulkan] [-Only LETTERS] [-Timeout SEC] [-DistDir dist-0120] [-NoPatcher] [-With ewd] [-Keep] [-Dry]
 #
 # Better Continents' unattended in-game test of the pole shader swap on WINDOWS, on the pattern of Fatty's tools/fatty-autotest/run-autotest.ps1.
 # The real Valheim client, WINDOWED 1280 x 720, a NEW single-player world made From Config from a COPY of the folder of maps, BepInEx 5.4.2360 +
@@ -26,7 +26,7 @@
 #
 # Exit: 0 PASS, 1 FAIL, 2 setup error (nothing run), 3 not safe to start, 4 NOT ASSESSED (did not finish, or checks skipped).
 param([Parameter(Mandatory = $true)][string]$Maps, [Parameter(Mandatory = $true)][string]$Points, [string]$Cfg = "", [string]$Api = "", [string]$Only = "",
-      [int]$Timeout = 2400, [string]$DistDir = "dist-0112", [switch]$NaturalWeather, [string]$ExpectError = "", [string]$Isles = "", [switch]$FreshCache, [switch]$Keep, [switch]$Dry)
+      [int]$Timeout = 2400, [string]$DistDir = "dist-0120", [switch]$NoPatcher, [string]$With = "", [switch]$NaturalWeather, [string]$ExpectError = "", [string]$Isles = "", [switch]$FreshCache, [switch]$Keep, [switch]$Dry)
 $ErrorActionPreference = "Stop"
 
 $Here = $PSScriptRoot
@@ -40,6 +40,13 @@ $Pack = "$Base\pack"
 $CacheKeep = "$Base\poleshader-cache"
 $ModDll = "$Mod\$DistDir\plugins\BetterContinents.dll"
 $DriverDll = "$Here\bin\BCShaderAutoTest.dll"
+# 0.12.0: the preloader patcher is installed as a mod manager installs it (its early claim on the pole fixes then runs in a real preloader); -NoPatcher leaves it out.
+# -With ewd adds the real Expand World Data 1.86.0, whose copies of the fixes Better Continents must hold.
+$PatcherDll = "$Mod\$DistDir\patchers\BetterContinents.Compat.dll"
+$EwdDll = "$LT\1.0\thirdparty\expand-world-2026-12-07\ExpandWorldData-1.86.0.dll"
+# Expand World Data needs YamlDotNet 16 (its Thunderstore dependency): without it the plugin does not start, and nothing of it is tested (found by the server smoke).
+$YamlDll = "$LT\1.0\thirdparty\expand-world-2026-12-07\YamlDotNet-16-from-BloodFury-Admin.dll"
+$withEwd = $With -match "ewd"
 $Version = [regex]::Match((Get-Content "$Mod\Mod.Info.cs" -Raw), 'Version = "([^"]+)"').Groups[1].Value
 $Ts = Get-Date -Format yyyyMMdd-HHmmss
 $Run = "$Base\runs\$Ts"
@@ -53,6 +60,8 @@ function Check($id, $what, [bool]$ok, $why = "") {
 
 # ---- preflight (nothing changes before these pass) ------------------------------------------------------------------------------------------------
 $need = @($BepZip, "$SteamClient\valheim.exe", $DriverDll, $ModDll)
+if (-not $NoPatcher) { $need += $PatcherDll }
+if ($withEwd) { $need += $EwdDll; $need += $YamlDll }
 if ($Cfg) { $need += $Cfg }
 foreach ($f in $need) { if (-not (Test-Path $f)) { Write-Output "missing $f"; exit 2 } }
 if (-not (Test-Path $Maps -PathType Container)) { Write-Output "missing the folder of maps $Maps"; exit 2 }
@@ -93,6 +102,8 @@ Copy-Item "$bp\BepInEx\config\BepInEx.cfg" "$ClientGame\BepInEx\config\" -Force
 Copy-Item $ModDll "$ClientGame\BepInEx\plugins\Wubarrk-BetterContinents\" -Force
 $pdb = [IO.Path]::ChangeExtension($ModDll, ".pdb")
 if (Test-Path $pdb) { Copy-Item $pdb "$ClientGame\BepInEx\plugins\Wubarrk-BetterContinents\" -Force }
+if (-not $NoPatcher) { New-Item -ItemType Directory -Force "$ClientGame\BepInEx\patchers\Wubarrk-BetterContinents" | Out-Null; Copy-Item $PatcherDll "$ClientGame\BepInEx\patchers\Wubarrk-BetterContinents\" -Force; Log "the preloader patcher is installed" }
+if ($withEwd) { New-Item -ItemType Directory -Force "$ClientGame\BepInEx\plugins\JereKuusela-Expand_World_Data" | Out-Null; Copy-Item $EwdDll "$ClientGame\BepInEx\plugins\JereKuusela-Expand_World_Data\ExpandWorldData.dll" -Force; New-Item -ItemType Directory -Force "$ClientGame\BepInEx\plugins\ValheimModding-YamlDotNet" | Out-Null; Copy-Item $YamlDll "$ClientGame\BepInEx\plugins\ValheimModding-YamlDotNet\YamlDotNet.dll" -Force; Log "Expand World Data 1.86.0 is installed beside it, with the YamlDotNet 16 it needs" }
 Copy-Item $DriverDll "$ClientGame\BepInEx\plugins\BCShaderAutoTest\" -Force
 if ((Test-Path $CacheKeep) -and -not $FreshCache) {
     New-Item -ItemType Directory -Force $cacheDir | Out-Null
@@ -120,7 +131,7 @@ if ($LASTEXITCODE -eq 0) { cmd /c "reg export `"$RegKey`" `"$Run\registry-before
 Log "safety baseline: $($realBefore.Count) real game-data file(s) hashed in $($RealData.Count) folder(s); registry $RegKey $(if ($hadReg) { 'exported' } else { 'absent' })"
 
 # ---- the run --------------------------------------------------------------------------------------------------------------------------------------
-$envNames = "SteamAppId", "BCSA_OUT", "BCSA_TIMEOUT", "BCSA_ONLY", "BCSA_SAVEDIR", "BCSA_MAPS", "BCSA_POINTS", "BCSA_VERSION", "BCSA_WEATHER", "BCSA_EXPECT_ERROR", "BCSA_ISLES"
+$envNames = "SteamAppId", "BCSA_OUT", "BCSA_TIMEOUT", "BCSA_ONLY", "BCSA_SAVEDIR", "BCSA_MAPS", "BCSA_POINTS", "BCSA_VERSION", "BCSA_WEATHER", "BCSA_EXPECT_ERROR", "BCSA_ISLES", "BCSA_PATCHER", "BCSA_WITH"
 $client = $null; $finished = $false
 try {
     $env:SteamAppId = "892970"
@@ -134,6 +145,8 @@ try {
     $env:BCSA_WEATHER = $(if ($NaturalWeather) { "natural" } else { "" })
     $env:BCSA_EXPECT_ERROR = $ExpectError
     $env:BCSA_ISLES = $Isles
+    $env:BCSA_PATCHER = $(if ($NoPatcher) { "0" } else { "1" })
+    $env:BCSA_WITH = $With
     $cliArgs = @("--doorstop-enabled", "true", "--doorstop-target-assembly", "`"$ClientGame\BepInEx\core\BepInEx.Preloader.dll`"",
         "-screen-fullscreen", "0", "-screen-width", "1280", "-screen-height", "720", "-logFile", "`"$Run\Player.log`"")
     if ($Api) { $cliArgs += "-force-$Api" }

@@ -38,8 +38,13 @@ internal static class PoleShaderRegions
   /// <summary>The look of a place: the world's own Deep North, else its Ashlands, else none. Replaced by the offline tests.</summary>
   internal static Func<float, float, Look> LookAt = WorldLook;
 
-  private static Look WorldLook(float x, float z) =>
-    WorldGenerator.IsDeepnorth(x, z) ? Look.Deep : WorldGenerator.IsAshlands(x, z) ? Look.Ash : Look.None;
+  // 0.12.0: another mod's region source decides instead while the override is allowed (PoleShaderOverrides, WorldRegionShader.API.SetRegionSource).
+  private static Look WorldLook(float x, float z)
+  {
+    if (PoleShaderOverrides.Source is { } source)
+      return source(x, z) switch { 1 => Look.Deep, 2 => Look.Ash, _ => Look.None };
+    return WorldGenerator.IsDeepnorth(x, z) ? Look.Deep : WorldGenerator.IsAshlands(x, z) ? Look.Ash : Look.None;
+  }
 
   /// <summary>The look of a place from the two answers (pure): the Deep North's wins where a world says both.</summary>
   internal static Look LookOf(bool deepNorth, bool ashlands) => deepNorth ? Look.Deep : ashlands ? Look.Ash : Look.None;

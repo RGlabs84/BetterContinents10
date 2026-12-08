@@ -905,7 +905,11 @@ internal static class EditorPyRunner
       if (File.Exists(Path.Combine(dir, "editor_ref.py"))) { script = Path.Combine(dir, "editor_ref.py"); break; }
     if (script == null)
       throw new FileNotFoundException("tools/editor_ref.py");
-    var psi = new ProcessStartInfo("python3") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+    // Windows has no python3 on the PATH (the name there is a Store shortcut that fails): the launcher py -3 is the interpreter.
+    bool windows = OperatingSystem.IsWindows();
+    var psi = new ProcessStartInfo(windows ? "py" : "python3") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+    if (windows)
+      psi.ArgumentList.Add("-3");
     psi.ArgumentList.Add("-I");
     psi.ArgumentList.Add(script);
     foreach (var a in args)

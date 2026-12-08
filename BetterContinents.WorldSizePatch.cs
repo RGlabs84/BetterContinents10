@@ -1,4 +1,4 @@
-// Modified by Wubarrk on 2026-10-04 for the unifying refactor (0.10.0), and on 2026-10-06 for 16k worlds (0.10.3).
+// Modified by Wubarrk on 2026-10-04 for the unifying refactor (0.10.0), and on 2026-10-06 for 16k worlds (0.10.3), and on 2026-12-07 for the rings that are Better Continents' own on every world it shapes (0.12.0).
 
 using System;
 using System.Collections.Generic;
@@ -29,10 +29,19 @@ public class WorldSizeHelper
   // ---- the groups ---------------------------------------------------------------------------------------------------
 
   // A game method and this class's patches on it.
-  internal sealed class Part(Func<MethodBase> target, string? prefix = null, string? postfix = null, string? transpiler = null)
+  // first (0.12.0): the patches run before every other mod's on that method (Priority.First, and before Expand World Size and Expand World Data by name), so a transpiler
+  // finds the game's own instructions whichever mod patched the method first: Harmony sorts a method's patches again every time one of them changes.
+  internal sealed class Part(Func<MethodBase> target, string? prefix = null, string? postfix = null, string? transpiler = null, bool first = false)
   {
-    private static HarmonyMethod? Method(string? name) =>
-      name == null ? null : new HarmonyMethod(AccessTools.Method(typeof(WorldSizeHelper), name));
+    private HarmonyMethod? Method(string? name) =>
+      name == null ? null
+      : first ? new HarmonyMethod(AccessTools.Method(typeof(WorldSizeHelper), name), Priority.First, before: [EWS.GUID, EWD.GUID])
+      : new HarmonyMethod(AccessTools.Method(typeof(WorldSizeHelper), name));
+
+    internal MethodBase? Target() { try { return target(); } catch (Exception) { return null; } }
+    internal MethodInfo? Transpiler() => transpiler == null ? null : AccessTools.Method(typeof(WorldSizeHelper), transpiler);
+    // The transpiler as it is handed to Harmony, with its priority and the mods it runs before (the offline tests sort it among other mods' with Harmony's own sorter).
+    internal HarmonyMethod? TranspilerMethod() => Method(transpiler);
 
     // What Harmony.Patch does, through the processor: the call that is the same in BepInEx's HarmonyX and in the
     // Lib.Harmony the offline tests (tools/size-tests) run it on.
@@ -77,6 +86,7 @@ public class WorldSizeHelper
     public object? Mode { get; private set; }
 
     internal Group(params Part[] parts) => this.parts = parts;
+    internal IReadOnlyList<Part> Parts => parts;
 
     // Off for vanilla's size, on for any other, and patched again when the size changes. False when nothing changed.
     // A part that cannot be patched (another mod changed the method first) is logged, and the others are still patched.
@@ -97,7 +107,7 @@ public class WorldSizeHelper
       return true;
     }
 
-    private static void Try(Part part, string what, Action action)
+    internal static void Try(Part part, string what, Action action)
     {
       try
       {
@@ -112,11 +122,14 @@ public class WorldSizeHelper
     // Whether Update would switch the group: on or off, or the size it is patched for.
     internal bool Changes(WorldGeometry size, object? mode = null) => size.IsVanilla ? Patched : !Patched || !size.SameAs(Size) || !Equals(mode, Mode);
 
-    // For the offline tests: the group as patched for this size, without Harmony.
+    // For the offline tests: the group as patched for this size, without Harmony. 0.12.0: the rings' numbers follow the layout's size here too (the tests patch the ring
+    // functions with a group of their own after Layout.Assume, and those transpilers read RingNumbers now, not the layout's size).
     internal void Assume(WorldGeometry size)
     {
       Size = size;
       Patched = !size.IsVanilla;
+      if (ReferenceEquals(this, Layout))
+        RingNumbers.Set(size.WorldRadius / 10000.0);
     }
   }
 
@@ -134,7 +147,7 @@ public class WorldSizeHelper
 
   // The Ashlands' limit.
   internal static readonly Group WorldSize = new(
-    new Part(() => AccessTools.Method(typeof(WorldGenerator), nameof(WorldGenerator.GetAshlandsHeight)), transpiler: nameof(GetAshlandsHeightTranspiler)));
+    new Part(() => AccessTools.Method(typeof(WorldGenerator), nameof(WorldGenerator.GetAshlandsHeight)), transpiler: nameof(GetAshlandsHeightTranspiler), first: true));
 
   public static void PatchEdgeChecks(Harmony harmony, float worldSize, float edgeSize)
   {
@@ -176,22 +189,10 @@ public class WorldSizeHelper
     new Part(() => AccessTools.Method(typeof(ZoneSystem), nameof(ZoneSystem.GetRandomZone)), transpiler: nameof(GetRandomZoneTranspiler)),
     new Part(() => AccessTools.EnumeratorMoveNext(AccessTools.Method(typeof(ZoneSystem), nameof(ZoneSystem.GenerateLocationsTimeSliced),
       [typeof(ZoneSystem.ZoneLocation), typeof(System.Diagnostics.Stopwatch), typeof(ZPackage)])), transpiler: nameof(GenerateLocationsTranspiler)),
-    // The game's own biomes, where no biome map decides: its bands (the Swamp's limit included), its Ashlands ring in the
-    // south and Deep North ring in the north, with their gaps. Not the calm sea of the Deep North (DeepNorthWaveFade, moved
-    // from 0.10.0 to 0.10.2): the water shader draws it by the game's own circle, and the boats float on what is drawn.
+    // The game's own biomes, where no biome map decides: its bands (the Swamp's limit included). Its Ashlands ring in the south and its Deep North ring in the north, with
+    // their gaps, are the Rings below since 0.12.0 (they are claimed on every world Better Continents shapes, laid out or not).
     new Part(() => AccessTools.Method(typeof(WorldGenerator), nameof(WorldGenerator.GetBiome), [typeof(float), typeof(float), typeof(float), typeof(bool)]),
       transpiler: nameof(GetBiomeTranspiler)),
-    new Part(() => AccessTools.Method(typeof(WorldGenerator), nameof(WorldGenerator.IsAshlands), [typeof(float), typeof(float)]),
-      transpiler: nameof(AshlandsTranspiler)),
-    new Part(() => AccessTools.Method(typeof(WorldGenerator), nameof(WorldGenerator.GetAshlandsOceanGradient), [typeof(float), typeof(float)]),
-      transpiler: nameof(AshlandsTranspiler)),
-    new Part(() => AccessTools.Method(typeof(WorldGenerator), nameof(WorldGenerator.GetAshlandsHeight)), transpiler: nameof(AshlandsTranspiler)),
-    new Part(() => AccessTools.Method(typeof(WorldGenerator), nameof(WorldGenerator.CreateAshlandsGap), [typeof(float), typeof(float)]),
-      transpiler: nameof(AshlandsTranspiler)),
-    new Part(() => AccessTools.Method(typeof(WorldGenerator), nameof(WorldGenerator.IsDeepnorth), [typeof(float), typeof(float)]),
-      transpiler: nameof(IsDeepnorthTranspiler)),
-    new Part(() => AccessTools.Method(typeof(WorldGenerator), nameof(WorldGenerator.CreateDeepNorthGap), [typeof(float), typeof(float)]),
-      transpiler: nameof(DeepNorthTranspiler)),
     // The lakes the rivers run between, and the streams' sources: searched for within World Size.
     new Part(() => AccessTools.Method(typeof(WorldGenerator), nameof(WorldGenerator.FindLakes)), transpiler: nameof(FindLakesTranspiler)),
     new Part(() => AccessTools.Method(typeof(WorldGenerator), nameof(WorldGenerator.FindStreamStartPoint)),
@@ -211,8 +212,10 @@ public class WorldSizeHelper
   /// to be off. A switch that cannot be read (null) is taken for on, as up to 0.11.1: a window scaled twice would be worse than one not scaled.</summary>
   internal static bool ShouldScaleLocationDistances(bool ewdInstalled, bool? ewdLocationData) => !ewdInstalled || ewdLocationData == false;
 
-  internal static void PatchLayout(Harmony harmony, WorldGeometry size)
+  // claimRings (0.12.0): the world is one Better Continents shapes, so its rings are Better Continents' even when its layout is the game's own (PatchRings).
+  internal static void PatchLayout(Harmony harmony, WorldGeometry size, bool claimRings = false)
   {
+    PatchRings(harmony, claimRings || !size.IsVanilla, size.WorldRadius / 10000.0);
     var ewdLocationData = EWD.Installed ? EWD.LocationDataOn() : false;
     ScalesLocationDistances = ShouldScaleLocationDistances(EWD.Installed, ewdLocationData);
     var was = Layout.Patched;
@@ -429,21 +432,161 @@ public class WorldSizeHelper
       .Replace(5000d, Scaled(5000d))
       .Codes;
 
+  // ---- the rings (0.12.0) ---------------------------------------------------------------------------------------------
+  //
   // The Ashlands' ring: past 12000 m (ashlandsMinDistance) from a centre 4000 m NORTH, (0, +4000) (ashlandsYOffset, -4000, is added to z), so the Ashlands are the south. Read by
-  // IsAshlands, GetAshlandsOceanGradient, GetAshlandsHeight and CreateAshlandsGap.
+  // IsAshlands, GetAshlandsOceanGradient, GetAshlandsHeight and CreateAshlandsGap. The Deep North's ring: past 12000 m from a centre 4000 m SOUTH, (0, -4000) (4000 is added to z),
+  // so the Deep North is the north: IsDeepnorth, CreateDeepNorthGap, and the calm sea's DeepNorthWaveFade. Each edge wobbles by 100 m x WorldAngle, and each gap is 400 m wide.
+  //
+  // On a world Better Continents shapes these numbers are Better Continents': the layout's (radius and centre x World Size / 10000; the wobble and the gap keep the game's 100 m
+  // and 400 m; the calm sea's felt circle stays the game's own, where the water shader draws it). Up to 0.11.2 the layout wrote them into the code as constants, by looking for
+  // the game's. Expand World Data 1.86 (and Expand World Size 1.47 without it) now rewrite the same constants from their own settings, by the same search: whoever came second
+  // found nothing, and what the first had left alone the second took: on a world of 24000 m Expand World Data made the wobble 240 m and the gaps 960 m, which moved the Ashlands'
+  // terrain along the ring. From 0.12.0 Better Continents' transpilers run FIRST (Part's `first`), on the game's own instructions, and take every one of those numbers out of the
+  // code: each becomes the load of a field of RingNumbers, and each WorldAngle call a call of RingNumbers.Angle. Nothing is left for another mod's search to find (it says so in
+  // its own log, once), and a change of the layout sets the fields without patching again. On for every world Better Continents shapes (also one whose layout is the game's: its
+  // rings are the game's numbers, and stay so); off for any other world, whose rings are the game's or another mod's.
+  public static class RingNumbers
+  {
+    // The Ashlands: what is added to z, and the radius (the game's ashlandsYOffset and ashlandsMinDistance).
+    public static float AshOffset = -4000f, AshRadius = 12000f;
+    // The Deep North: what is added to z (as IsDeepnorth's double and as the float of the gap), and the radius.
+    public static double DeepOffset = 4000.0, DeepRadius = 12000.0;
+    public static float DeepOffsetF = 4000f;
+    // How far each edge wobbles, and how wide the gaps are.
+    public static double AshWobble = 100.0, DeepWobble = 100.0, Gap = 400.0;
+    // The calm sea's felt circle (DeepNorthWaveFade): the game's own on every Better Continents world, where the water shader draws it (the world's own sea answers before it
+    // where it differs: SeaPatches, WorldGeneratorPatch.DeepNorthWaveFadePrefix).
+    public static float FadeOffsetF = 4000f;
+    public static double FadeRadius = 12000.0, FadeWobble = 100.0;
+    // The layout's ratio the numbers above were set for.
+    public static double Ratio = 1.0;
+
+    /// <summary>The game's WorldAngle (Expand World Data's wiggle frequency, a prefix on it, still applies), called from the claimed functions in place of the game's own call.</summary>
+    public static float Angle(float wx, float wy) => WorldGenerator.WorldAngle(wx, wy);
+
+    internal static void Set(double ratio)
+    {
+      if (!(ratio > 0.0) || double.IsInfinity(ratio)) ratio = 1.0;
+      Ratio = ratio;
+      AshOffset = (float)(-4000f * ratio);
+      AshRadius = (float)(12000f * ratio);
+      DeepOffset = 4000.0 * ratio;
+      DeepRadius = 12000.0 * ratio;
+      DeepOffsetF = (float)(4000f * ratio);
+      AshWobble = DeepWobble = 100.0;
+      Gap = 400.0;
+      FadeOffsetF = 4000f;
+      FadeRadius = 12000.0;
+      FadeWobble = 100.0;
+    }
+  }
+
+  private static readonly Part[] RingParts =
+  [
+    new Part(() => AccessTools.Method(typeof(WorldGenerator), nameof(WorldGenerator.IsAshlands), [typeof(float), typeof(float)]),
+      transpiler: nameof(AshlandsTranspiler), first: true),
+    new Part(() => AccessTools.Method(typeof(WorldGenerator), nameof(WorldGenerator.GetAshlandsOceanGradient), [typeof(float), typeof(float)]),
+      transpiler: nameof(AshlandsTranspiler), first: true),
+    new Part(() => AccessTools.Method(typeof(WorldGenerator), nameof(WorldGenerator.GetAshlandsHeight)), transpiler: nameof(AshlandsTranspiler), first: true),
+    new Part(() => AccessTools.Method(typeof(WorldGenerator), nameof(WorldGenerator.CreateAshlandsGap), [typeof(float), typeof(float)]),
+      transpiler: nameof(AshlandsGapTranspiler), first: true),
+    new Part(() => AccessTools.Method(typeof(WorldGenerator), nameof(WorldGenerator.IsDeepnorth), [typeof(float), typeof(float)]),
+      transpiler: nameof(IsDeepnorthTranspiler), first: true),
+    new Part(() => AccessTools.Method(typeof(WorldGenerator), nameof(WorldGenerator.CreateDeepNorthGap), [typeof(float), typeof(float)]),
+      transpiler: nameof(DeepNorthTranspiler), first: true),
+    new Part(() => AccessTools.Method(typeof(WorldGenerator), nameof(WorldGenerator.DeepNorthWaveFade), [typeof(float), typeof(float)]),
+      transpiler: nameof(DeepNorthFadeTranspiler), first: true),
+  ];
+
+  internal static IReadOnlyList<Part> RingPartsList => RingParts;
+
+  /// <summary>Whether the rings are Better Continents' now, and how many of their functions hold its numbers (of RingFunctions).</summary>
+  internal static bool RingsPatched { get; private set; }
+  internal static int RingsHeld { get; private set; }
+  internal const int RingFunctions = 7;
+
+  internal static void PatchRings(Harmony harmony, bool on, double ratio)
+  {
+    double was = RingNumbers.Ratio;
+    RingNumbers.Set(on ? ratio : 1.0);
+    if (on == RingsPatched)
+    {
+      if (on && was != RingNumbers.Ratio)
+        BetterContinents.Log($"Rings: the Ashlands' and the Deep North's rings are x{RingNumbers.Ratio:0.###} the game's now (the layout changed; the functions already read Better Continents' numbers).");
+      return;
+    }
+    RingsPatched = on;
+    foreach (var part in RingParts)
+      Group.Try(part, on ? "patch" : "unpatch", () => { if (on) part.Patch(harmony); else part.Unpatch(harmony); });
+    RingsHeld = on ? CountHeld(harmony) : 0;
+  }
+
+  // How many ring functions carry Better Continents' transpiler (a part that could not be patched was logged by Try).
+  private static int CountHeld(Harmony harmony)
+  {
+    int held = 0;
+    foreach (var part in RingParts)
+      try
+      {
+        var target = part.Target();
+        var ours = part.Transpiler();
+        if (target == null || ours == null) continue;
+        var info = Harmony.GetPatchInfo(target);
+        if (info != null && info.Transpilers.Any(t => t.owner == harmony.Id && t.PatchMethod == ours)) held++;
+      }
+      catch (Exception)
+      {
+        // Not counted.
+      }
+    return held;
+  }
+
+  private static readonly MethodInfo WorldAngleMethod = AccessTools.Method(typeof(WorldGenerator), nameof(WorldGenerator.WorldAngle), [typeof(float), typeof(float)]);
+  private static readonly MethodInfo RingAngleMethod = AccessTools.Method(typeof(RingNumbers), nameof(RingNumbers.Angle));
+  private static FieldInfo Number(string name) => AccessTools.Field(typeof(RingNumbers), name);
+
+  // IsAshlands, GetAshlandsOceanGradient(float, float) and GetAshlandsHeight: the centre and the radius (the game's two fields), the wobble, the angle.
   private static IEnumerable<CodeInstruction> AshlandsTranspiler(IEnumerable<CodeInstruction> instructions) =>
     new Constants(instructions)
-      .ReplaceLoads(AccessTools.Field(typeof(WorldGenerator), nameof(WorldGenerator.ashlandsYOffset)), Scaled(-4000f))
-      .ReplaceLoads(AccessTools.Field(typeof(WorldGenerator), nameof(WorldGenerator.ashlandsMinDistance)), Scaled(12000f))
+      .Wobble(WorldAngleMethod, RingAngleMethod, Number(nameof(RingNumbers.AshWobble)))
+      .LoadsToField(AccessTools.Field(typeof(WorldGenerator), nameof(WorldGenerator.ashlandsYOffset)), Number(nameof(RingNumbers.AshOffset)))
+      .LoadsToField(AccessTools.Field(typeof(WorldGenerator), nameof(WorldGenerator.ashlandsMinDistance)), Number(nameof(RingNumbers.AshRadius)))
       .Codes;
 
-  // The Deep North's ring: past 12000 m from a centre 4000 m SOUTH, (0, -4000) (4000 is added to z), so the Deep North is the north. IsDeepnorth writes both as doubles.
+  // CreateAshlandsGap: the same, and the gap's width.
+  private static IEnumerable<CodeInstruction> AshlandsGapTranspiler(IEnumerable<CodeInstruction> instructions) =>
+    new Constants(instructions)
+      .Wobble(WorldAngleMethod, RingAngleMethod, Number(nameof(RingNumbers.AshWobble)))
+      .LoadsToField(AccessTools.Field(typeof(WorldGenerator), nameof(WorldGenerator.ashlandsYOffset)), Number(nameof(RingNumbers.AshOffset)))
+      .LoadsToField(AccessTools.Field(typeof(WorldGenerator), nameof(WorldGenerator.ashlandsMinDistance)), Number(nameof(RingNumbers.AshRadius)))
+      .Rewind().ToField(400d, Number(nameof(RingNumbers.Gap)))
+      .Codes;
+
+  // IsDeepnorth writes the centre and the radius as doubles.
   private static IEnumerable<CodeInstruction> IsDeepnorthTranspiler(IEnumerable<CodeInstruction> instructions) =>
-    new Constants(instructions).Replace(4000d, Scaled(4000d)).Replace(12000d, Scaled(12000d)).Codes;
+    new Constants(instructions)
+      .Wobble(WorldAngleMethod, RingAngleMethod, Number(nameof(RingNumbers.DeepWobble)))
+      .Rewind().ToField(4000d, Number(nameof(RingNumbers.DeepOffset)))
+      .Rewind().ToField(12000d, Number(nameof(RingNumbers.DeepRadius)))
+      .Codes;
 
   // CreateDeepNorthGap writes the centre as a float.
   private static IEnumerable<CodeInstruction> DeepNorthTranspiler(IEnumerable<CodeInstruction> instructions) =>
-    new Constants(instructions).Replace(4000f, Scaled(4000f)).Replace(12000d, Scaled(12000d)).Codes;
+    new Constants(instructions)
+      .Wobble(WorldAngleMethod, RingAngleMethod, Number(nameof(RingNumbers.DeepWobble)))
+      .Rewind().ToField(4000f, Number(nameof(RingNumbers.DeepOffsetF)))
+      .Rewind().ToField(12000d, Number(nameof(RingNumbers.DeepRadius)))
+      .Rewind().ToField(400d, Number(nameof(RingNumbers.Gap)))
+      .Codes;
+
+  // DeepNorthWaveFade, the calm sea that is felt: the same shape, with the numbers of the circle the water shader draws.
+  private static IEnumerable<CodeInstruction> DeepNorthFadeTranspiler(IEnumerable<CodeInstruction> instructions) =>
+    new Constants(instructions)
+      .Wobble(WorldAngleMethod, RingAngleMethod, Number(nameof(RingNumbers.FadeWobble)))
+      .Rewind().ToField(4000f, Number(nameof(RingNumbers.FadeOffsetF)))
+      .Rewind().ToField(12000d, Number(nameof(RingNumbers.FadeRadius)))
+      .Codes;
 
   // WorldGenerator.FindLakes: every 128 m from -10000 m to 10000 m, within 10000 m of the centre.
   private static IEnumerable<CodeInstruction> FindLakesTranspiler(IEnumerable<CodeInstruction> instructions)
@@ -542,6 +685,61 @@ public class WorldSizeHelper
       Codes[at].operand = newValue;
       position = at + 1;
       return this;
+    }
+
+    // Back to the method's start (replacements that do not depend on each other's order).
+    public Constants Rewind()
+    {
+      position = 0;
+      return this;
+    }
+
+    // The next load of this constant becomes the load of a static field (the instruction keeps its labels).
+    public Constants ToField(double value, FieldInfo field)
+    {
+      int at = Find(code => code.opcode == OpCodes.Ldc_R8 && code.operand is double d && d.Equals(value), $"ldc.r8 {value}");
+      Codes[at].opcode = OpCodes.Ldsfld;
+      Codes[at].operand = field;
+      position = at + 1;
+      return this;
+    }
+
+    public Constants ToField(float value, FieldInfo field)
+    {
+      int at = Find(code => code.opcode == OpCodes.Ldc_R4 && code.operand is float f && f.Equals(value), $"ldc.r4 {value}");
+      Codes[at].opcode = OpCodes.Ldsfld;
+      Codes[at].operand = field;
+      position = at + 1;
+      return this;
+    }
+
+    // Every load of one static field, anywhere in the method, becomes the load of another of the same type.
+    public Constants LoadsToField(FieldInfo from, FieldInfo to)
+    {
+      int count = 0;
+      foreach (var code in Codes)
+        if (code.opcode == OpCodes.Ldsfld && Equals(code.operand, from))
+        {
+          code.operand = to;
+          count++;
+        }
+      if (count == 0)
+        throw new InvalidOperationException($"World size: ldsfld {from.Name} is not where it was expected.");
+      return this;
+    }
+
+    // A ring's wobble, `WorldAngle(x, y) * 100.0`: the first call of `angle` becomes a call of `angleNow`, and the first ldc.r8 100 after it the load of `wobble`.
+    public Constants Wobble(MethodInfo angle, MethodInfo angleNow, FieldInfo wobble)
+    {
+      int at = -1;
+      for (int i = 0; i < Codes.Count; i++)
+        if (Codes[i].Calls(angle)) { at = i; break; }
+      if (at < 0)
+        throw new InvalidOperationException("World size: the WorldAngle call is not where it was expected.");
+      Codes[at].opcode = OpCodes.Call;
+      Codes[at].operand = angleNow;
+      position = at + 1;
+      return ToField(100d, wobble);
     }
 
     // Every load of a static float field, anywhere in the method, becomes this value (keeping any labels).

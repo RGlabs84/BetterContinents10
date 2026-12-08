@@ -1,4 +1,4 @@
-// Added by Wubarrk on 2026-10-07 for baked placements (0.10.4).
+// Added by Wubarrk on 2026-10-07 for baked placements (0.10.4), and on 2026-12-07 for the studio's 9L localization (0.12.0).
 // SPDX-License-Identifier: MIT
 
 using System;
@@ -94,10 +94,11 @@ public static partial class ExportHud
     bakeOnClient = net != null && !net.IsServer();
     var layer = BakedLayerStore.Current;
     bakeLayerText = layer == null
-      ? BetterContinents.Settings.LayerSentApart ? "This world: its baked pieces are on their way from the server." : "This world: no baked pieces yet."
-      : $"This world: layer revision {layer.Revision}, {layer.Placements:N0} pieces in {layer.Zones.Count:N0} zones.";
+      ? BetterContinents.Settings.LayerSentApart ? BcText.L("bc_bake_layer_coming") : BcText.L("bc_bake_layer_none")
+      : BcText.L("bc_bake_layer", layer.Revision, layer.Placements.ToString("N0"), layer.Zones.Count.ToString("N0"));
     var running = BakeRunner.Running;
-    bakeRunningText = running != null ? $"Running: {running}. One change runs at a time; its last line says when it is done." : "";
+    // What is running is named as BakeRunner words it (English); it is part of the line bc_bake says too.
+    bakeRunningText = running != null ? BcText.L("bc_bake_running", running) : "";
     bakeConfirmable = dryLine != null && dryOptions == BakeOptions(dryAsk) && (bakeOnClient || running == null);
   }
 
@@ -155,128 +156,117 @@ public static partial class ExportHud
 
   private static void DrawBake(Styles s)
   {
-    GUILayout.Label("Bake what players built into the world", s.Header);
-    GUILayout.Label("Baked pieces become part of the world: every player's game draws them, so they cost no objects, no save size and no "
-                    + "network traffic. Doors, chests, stations, beds, fires and lights stay real pieces, and nothing that gives items (food, "
-                    + "flowers, crops) is ever baked. Each change starts as a dry run that says what it would do; Confirm does it.", s.Dim);
+    GUILayout.Label(BcText.L("bc_bake_header"), s.Header);
+    GUILayout.Label(BcText.L("bc_bake_intro"), s.Dim);
     GUILayout.Label(bakeLayerText, s.Text);
     if (bakeRunningText.Length > 0)
       GUILayout.Label(bakeRunningText, s.Text);
     if (bakeOnClient)
-      GUILayout.Label("You are a player on a server: changes go to the server, which makes them for its admins only.", s.Dim);
+      GUILayout.Label(BcText.L("bc_bake_on_client"), s.Dim);
 
     var at = PlayerAt;
     bool enabled = GUI.enabled;
 
     // ---- around you
     GUILayout.Space(4f);
-    GUILayout.Label("Around you", s.Header);
+    GUILayout.Label(BcText.L("bc_bake_around_header"), s.Header);
     GUILayout.BeginHorizontal();
-    GUILayout.Label("Radius:", s.Text, GUILayout.Width(70f));
+    GUILayout.Label(BcText.L("bc_bake_radius"), s.Text, GUILayout.Width(70f));
     foreach (var r in BakeRadii)
-      if (Radio(bakeRadius == r, $"{r} m"))
+      if (Radio(bakeRadius == r, BcText.L("bc_bake_metres", r)))
         bakeRadius = r;
     GUILayout.FlexibleSpace();
     GUILayout.EndHorizontal();
-    bakeTown = GUILayout.Toggle(bakeTown, new GUIContent("Town: doors, chests and stations become protected parts of the layer",
-      "town: the pieces that stay real (doors, chests, stations, beds, fires, lights, signs) are kept as protected parts of the bake, so an "
-      + "undo or a later load of a town file finds them, and nobody can break or remove them. Pieces that are only comfort decor (rugs, chairs, "
-      + "banners) are baked and give no comfort; pieces that are only lights or fires you do not cook on become lit copies that never need fuel."));
-    bakeAny = GUILayout.Toggle(bakeAny, new GUIContent("Also pieces nobody built (ruins and the like)",
-      "any: pieces without a builder (a location's walls, ruins) are baked too. A zone reset places a location again over them."));
-    bakeConvert = GUILayout.Toggle(bakeConvert, new GUIContent("Convert: this world was made without Better Continents' maps",
-      "convert: a world of the game's own terrain becomes a Better Continents world that keeps that terrain and carries baked pieces. "
-      + "Every player then needs Better Continents. The dry run says when it is needed."));
+    bakeTown = GUILayout.Toggle(bakeTown, new GUIContent(BcText.L("bc_bake_town"), BcText.L("bc_bake_town_tip")));
+    bakeAny = GUILayout.Toggle(bakeAny, new GUIContent(BcText.L("bc_bake_any"), BcText.L("bc_bake_any_tip")));
+    bakeConvert = GUILayout.Toggle(bakeConvert, new GUIContent(BcText.L("bc_bake_convert"), BcText.L("bc_bake_convert_tip")));
     GUILayout.BeginHorizontal();
     GUI.enabled = enabled && at != null;
-    if (GUILayout.Button("Bake: dry run") && at is { } p)
+    // The line a click asks for is the bc_bake command's own (English); the label is what Confirm will say it does.
+    if (GUILayout.Button(BcText.L("bc_bake_dry_bake")) && at is { } p)
       Ask($"area {bakeRadius} at {Num(p.x)} {Num(p.z)}" + (bakeTown ? " town" : "") + (bakeAny ? " any" : "") + (bakeConvert ? " convert" : ""),
-        BakeAsk.Bake, $"bake {bakeRadius} m around {Num(p.x)}, {Num(p.z)}");
-    if (GUILayout.Button("Unbake: dry run") && at is { } q)
+        BakeAsk.Bake, BcText.L("bc_bake_label_bake", bakeRadius, Num(p.x), Num(p.z)));
+    if (GUILayout.Button(BcText.L("bc_bake_dry_unbake")) && at is { } q)
       Ask($"unbake {bakeRadius} at {Num(q.x)} {Num(q.z)}" + (bakeAll ? " all" : ""), BakeAsk.UnbakeHere,
-        $"unbake {bakeRadius} m around {Num(q.x)}, {Num(q.z)}");
+        BcText.L("bc_bake_label_unbake", bakeRadius, Num(q.x), Num(q.z)));
     GUI.enabled = enabled;
-    bakeAll = GUILayout.Toggle(bakeAll, new GUIContent("All: a town file's pieces too",
-      "all: unbaking also turns the pieces of a compiler's file (a town file) into real pieces, not only what was baked in game."), GUILayout.ExpandWidth(false));
+    bakeAll = GUILayout.Toggle(bakeAll, new GUIContent(BcText.L("bc_bake_all"), BcText.L("bc_bake_all_tip")), GUILayout.ExpandWidth(false));
     GUILayout.FlexibleSpace();
     GUILayout.EndHorizontal();
 
     // ---- undo and the way out
     GUILayout.Space(4f);
-    GUILayout.Label("Undo and the way out", s.Header);
+    GUILayout.Label(BcText.L("bc_bake_undo_header"), s.Header);
     GUILayout.BeginHorizontal();
-    if (GUILayout.Button("Undo the last change: dry run"))
-      Ask("undo", BakeAsk.Undo, "undo the last change");
-    if (GUILayout.Button("Unbake the whole world: dry run"))
-      Ask("unbake world" + (bakeAll ? " all" : ""), BakeAsk.UnbakeWorld, bakeAll ? "unbake the whole world, town files' pieces too" : "unbake the whole world");
+    if (GUILayout.Button(BcText.L("bc_bake_dry_undo")))
+      Ask("undo", BakeAsk.Undo, BcText.L("bc_bake_label_undo"));
+    if (GUILayout.Button(BcText.L("bc_bake_dry_world")))
+      Ask("unbake world" + (bakeAll ? " all" : ""), BakeAsk.UnbakeWorld, bakeAll ? BcText.L("bc_bake_label_world_all") : BcText.L("bc_bake_label_world"));
     GUILayout.EndHorizontal();
-    GUILayout.Label("Unbaking the whole world makes every baked piece a real piece again: do it before removing Better Continents from a world "
-                    + "(with All, a town file's pieces too).", s.Dim);
+    GUILayout.Label(BcText.L("bc_bake_world_note"), s.Dim);
 
     // ---- the confirm, while a dry run waits for it
     if (dryLine != null)
     {
       GUILayout.Space(4f);
-      GUILayout.Label(bakeConfirmable ? "Confirm does what the dry run below says." : "The options changed since the dry run, or a change is still running: run the dry run again.",
-        bakeConfirmable ? s.Text : s.Error);
+      GUILayout.Label(bakeConfirmable ? BcText.L("bc_bake_confirm_ok") : BcText.L("bc_bake_confirm_stale"), bakeConfirmable ? s.Text : s.Error);
       GUILayout.BeginHorizontal();
       GUI.enabled = enabled && bakeConfirmable;
-      if (GUILayout.Button($"Confirm: {dryLabel}"))
+      if (GUILayout.Button(BcText.L("bc_bake_confirm", dryLabel)))
       {
         Ask(dryLine + " confirm");
         dryLine = null;
       }
       GUI.enabled = enabled;
-      if (GUILayout.Button("Cancel", GUILayout.ExpandWidth(false)))
+      if (GUILayout.Button(BcText.L("bc_win_cancel"), GUILayout.ExpandWidth(false)))
         dryLine = null;
       GUILayout.EndHorizontal();
     }
 
     // ---- the town file
     GUILayout.Space(4f);
-    GUILayout.Label("A town file (placements.bcp)", s.Header);
+    GUILayout.Label(BcText.L("bc_bake_town_header"), s.Header);
     GUILayout.BeginHorizontal();
-    if (GUILayout.Button("Load the Directory's file: dry run"))
-      Ask("load" + (bakeConvert ? " convert" : ""), BakeAsk.Load, "load placements.bcp from the Directory");
-    if (GUILayout.Button("Export this world's layer"))
+    if (GUILayout.Button(BcText.L("bc_bake_dry_load")))
+      Ask("load" + (bakeConvert ? " convert" : ""), BakeAsk.Load, BcText.L("bc_bake_label_load"));
+    if (GUILayout.Button(BcText.L("bc_bake_export")))
       Ask("export");
     GUILayout.EndHorizontal();
-    GUILayout.Label("Load brings the world's pieces in line with the file and keeps what players put in chests and stations; Export writes the "
-                    + "layer as it is now, to share or to edit.", s.Dim);
+    GUILayout.Label(BcText.L("bc_bake_town_note"), s.Dim);
 
     // ---- look
     GUILayout.Space(4f);
-    GUILayout.Label("Look", s.Header);
+    GUILayout.Label(BcText.L("bc_bake_look_header"), s.Header);
     GUILayout.BeginHorizontal();
-    if (GUILayout.Button("Info"))
+    if (GUILayout.Button(BcText.L("bc_bake_info")))
       Ask("info");
-    if (GUILayout.Button("Changes"))
+    if (GUILayout.Button(BcText.L("bc_bake_changes")))
       Ask("list");
-    if (GUILayout.Button("Check"))
+    if (GUILayout.Button(BcText.L("bc_bake_check")))
       Ask("check");
-    if (GUILayout.Button("Orphans"))
+    if (GUILayout.Button(BcText.L("bc_bake_orphans")))
       Ask("orphans");
-    if (GUILayout.Button("Destroy orphans: dry run"))
-      Ask("orphans destroy", BakeAsk.Orphans, "destroy the orphans");
+    if (GUILayout.Button(BcText.L("bc_bake_dry_orphans")))
+      Ask("orphans destroy", BakeAsk.Orphans, BcText.L("bc_bake_label_orphans"));
     GUILayout.EndHorizontal();
     GUILayout.BeginHorizontal();
-    if (GUILayout.Button("What is drawn here (stats)"))
+    if (GUILayout.Button(BcText.L("bc_bake_stats")))
       Ask("stats");
-    if (GUILayout.Button(bakeHidden ? "Show baked pieces" : "Hide baked pieces"))
+    if (GUILayout.Button(bakeHidden ? BcText.L("bc_bake_show") : BcText.L("bc_bake_hide")))
     {
       Ask(bakeHidden ? "show" : "hide");
       bakeHidden = !bakeHidden;
     }
     GUILayout.EndHorizontal();
 
-    // ---- what bc_bake said
+    // ---- what bc_bake said (its lines are the command's own, English, as the console shows them)
     GUILayout.Space(4f);
     GUILayout.BeginHorizontal();
-    GUILayout.Label("What bc_bake said", s.Header);
+    GUILayout.Label(BcText.L("bc_bake_said_header"), s.Header);
     GUILayout.FlexibleSpace();
-    if (GUILayout.Button("Copy", GUILayout.ExpandWidth(false)))
+    if (GUILayout.Button(BcText.L("bc_bake_copy"), GUILayout.ExpandWidth(false)))
       GUIUtility.systemCopyBuffer = string.Join("\n", bakeShown);
-    if (GUILayout.Button("Clear", GUILayout.ExpandWidth(false)))
+    if (GUILayout.Button(BcText.L("bc_bake_clear"), GUILayout.ExpandWidth(false)))
     {
       lock (bakeLines)
       {
@@ -287,11 +277,11 @@ public static partial class ExportHud
     GUILayout.EndHorizontal();
     paneScroll = GUILayout.BeginScrollView(paneScroll, GUILayout.Height(PaneHeight));
     if (bakeShown.Count == 0)
-      GUILayout.Label("Nothing yet. Info says what this world holds.", s.Dim);
+      GUILayout.Label(BcText.L("bc_bake_nothing"), s.Dim);
     foreach (var line in bakeShown)
       GUILayout.Label(line, line.StartsWith(">") ? s.Header : s.Text);
     GUILayout.EndScrollView();
-    GUILayout.Label("The console's 'bc_bake' does the same ('bc_bake help'), with a box as well as a circle.", s.Dim);
+    GUILayout.Label(BcText.L("bc_bake_console_note"), s.Dim);
   }
 
   // The server's answer to a line asked with "server": the game prints it on the console (ZNet.RPC_RemotePrint); the tab shows it too,

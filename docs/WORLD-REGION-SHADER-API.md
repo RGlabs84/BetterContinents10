@@ -2,7 +2,17 @@
 
 For Jere (Expand World Size, Expand World Data), from Wubarrk. Draft 2, 2026-12-06 (the states in section 3 are those of Better Continents 0.11.2, released that day).
 
-**Status: a proposal. None of the public API below exists yet.** What exists is the machinery it would stand on, inside Better
+**Status, 2026-12-07 (Better Continents 0.12.0): the ASK side exists.** `WorldRegionShader.API` version 1 is in
+`BetterContinents.dll`: `Version`, `Host`, `Mode`, `Changed`, `CoveredShaders`, `IsCopy`, `GameShader`, `CurrentFor`, and for the
+look of a place `RingScale`, `RegionAt` and `GroundRegionAt` (the last one is new: what the GROUND's shader draws, which in the
+mode "regions" is no ring at all). The contract as released is in `docs/API.md`. **The SAY side (`SetRingScale`,
+`SetRegionSource`) is in 0.12.0 too, behind a switch:** `Allow Pole Shader Overrides`, off by default and the server's on a
+server (owner, 2026-12-07: "Override toggle in config", "Server synced admin locked"). Since Expand World Size 1.47 and Expand
+World Data 1.86 took copies of the fixes, the rule is that Better Continents decides a world's looks from the world's own rules
+unless the server lets another mod decide. Both calls return whether the request is in force (the draft had `void`). Layer 3
+(`ApplyRegion`, `MaterialFor`) is not in 0.12.0. The rest of this page is the proposal as written on 2026-12-06 (draft 2).
+
+**The proposal (draft 2): none of the say side exists.** What exists is the machinery it would stand on, inside Better
 Continents (section 3). The names and signatures here are a first draft to argue about, not a commitment.
 
 ## 1. Summary

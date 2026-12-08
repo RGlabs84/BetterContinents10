@@ -1291,6 +1291,8 @@ internal static partial class Program
     Section("words: nothing the regeneration can say names or replaces another mod");
     string[] banned = ["Upgrade World", "Expand World", "Jere", "replace", "obsolete", "no longer need", "needs no other", "instead of"];
     var regen = StringsIn(typeof(ZoneRegen));
+    // Since 0.12.0 (9L) the lines ZoneRegen shows on the loading plate are in the localization's English table: they are part of what it can say.
+    regen.AddRange(BcText.English.Where(kv => kv.Key.StartsWith("bc_plate_zones")).Select(kv => kv.Value));
     var reset = StringsIn(typeof(ZoneReset));
     var patch = StringsIn(typeof(ZoneRegenPatch));
     var migrate = new List<string>();

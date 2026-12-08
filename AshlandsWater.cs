@@ -311,9 +311,10 @@ internal static class AshlandsWater
   /// before Better Continents moves it.</summary>
   internal static double GameRing(float x, float z)
   {
-    float zc = z + WorldGenerator.ashlandsYOffset;
+    // The shader's own numbers, not the game's fields (SeaPatches.ShaderAshRadius: another mod may overwrite the fields).
+    float zc = z + SeaPatches.ShaderAshOffset;
     double angle = WorldGenerator.WorldAngle(x, zc) * 100.0;
-    return (Math.Sqrt((double)x * x + (double)zc * zc) - (WorldGenerator.ashlandsMinDistance + angle)) / 300.0;
+    return (Math.Sqrt((double)x * x + (double)zc * zc) - (SeaPatches.ShaderAshRadius + angle)) / 300.0;
   }
 
   // Unity's side, made when it is first used: the offline tests run the rest without the engine.
